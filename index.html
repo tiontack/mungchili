@@ -21,21 +21,20 @@
 
     const app = initializeApp(firebaseConfig);
     const db  = getFirestore(app);
-    const REF = doc(db, 'mungchili', 'data');
+    const REF       = doc(db, 'mungchili', 'data');
+    const PHOTO_REF = doc(db, 'mungchili', 'photos');
 
-    // Firestore → 앱 동기화
+    // Firestore → 앱 동기화 (데이터)
     async function syncFromFirestore() {
       try {
         const snap = await getDoc(REF);
         if (snap.exists()) {
           const remote = snap.data();
-          // localStorage 업데이트
           if (remote.payments)    localStorage.setItem('mc_payments',    JSON.stringify(remote.payments));
           if (remote.settlements) localStorage.setItem('mc_settlements', JSON.stringify(remote.settlements));
           if (remote.interests)   localStorage.setItem('mc_interests',   JSON.stringify(remote.interests));
           if (remote.futsal)      localStorage.setItem('mc_futsal',      JSON.stringify(remote.futsal));
           if (remote.interestMap) localStorage.setItem('mc_interestMap', JSON.stringify(remote.interestMap));
-          // DATA 갱신 및 화면 다시 그리기
           if (typeof DATA !== 'undefined') {
             DATA.payments    = remote.payments    || DATA.payments;
             DATA.settlements = remote.settlements || DATA.settlements;
@@ -46,11 +45,27 @@
           }
         }
       } catch(e) {
-        console.warn('[Firebase] 읽기 실패:', e.message);
+        console.warn('[Firebase] 데이터 읽기 실패:', e.message);
       }
     }
 
-    // 앱 → Firestore 저장
+    // Firestore → 앱 동기화 (사진)
+    async function syncPhotosFromFirestore() {
+      try {
+        const snap = await getDoc(PHOTO_REF);
+        if (snap.exists()) {
+          const remote = snap.data();
+          if (remote.photos) {
+            localStorage.setItem('mc_photos', JSON.stringify(remote.photos));
+            if (typeof renderAll === 'function') renderAll();
+          }
+        }
+      } catch(e) {
+        console.warn('[Firebase] 사진 읽기 실패:', e.message);
+      }
+    }
+
+    // 앱 → Firestore 저장 (데이터)
     window._saveToFirestore = async function(data) {
       try {
         await setDoc(REF, {
@@ -62,11 +77,20 @@
           updatedAt:   new Date().toISOString(),
         });
       } catch(e) {
-        console.warn('[Firebase] 쓰기 실패:', e.message);
+        console.warn('[Firebase] 데이터 쓰기 실패:', e.message);
       }
     };
 
-    // 실시간 변경 감지 (다른 기기에서 변경 시 자동 반영)
+    // 앱 → Firestore 저장 (사진)
+    window._savePhotosToFirestore = async function(photos) {
+      try {
+        await setDoc(PHOTO_REF, { photos, updatedAt: new Date().toISOString() });
+      } catch(e) {
+        console.warn('[Firebase] 사진 쓰기 실패:', e.message);
+      }
+    };
+
+    // 실시간 변경 감지 (데이터)
     onSnapshot(REF, (snap) => {
       if (!snap.exists()) return;
       const remote = snap.data();
@@ -84,9 +108,21 @@
       if (typeof renderAll === 'function') renderAll();
     });
 
-    // 페이지 로드 후 Firestore에서 최신 데이터 가져오기
+    // 실시간 변경 감지 (사진) — 다른 기기에서 사진 업로드 시 자동 반영
+    onSnapshot(PHOTO_REF, (snap) => {
+      if (!snap.exists()) return;
+      const remote = snap.data();
+      if (!remote.photos) return;
+      localStorage.setItem('mc_photos', JSON.stringify(remote.photos));
+      if (typeof renderAll === 'function') renderAll();
+    });
+
+    // 페이지 로드 후 Firestore에서 최신 데이터·사진 가져오기
     window.addEventListener('DOMContentLoaded', () => {
-      setTimeout(syncFromFirestore, 500);
+      setTimeout(() => {
+        syncFromFirestore();
+        syncPhotosFromFirestore();
+      }, 500);
     });
   </script>
   <style>
@@ -1693,6 +1729,10 @@ function getPhotos() {
 }
 function savePhotos(obj) {
   localStorage.setItem('mc_photos', JSON.stringify(obj));
+  // Firestore에도 저장 (다른 기기와 동기화)
+  if (typeof window._savePhotosToFirestore === 'function') {
+    window._savePhotosToFirestore(obj);
+  }
 }
 function getPhoto(name) {
   return getPhotos()[name] || null;
