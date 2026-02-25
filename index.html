@@ -1,0 +1,2418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>뭉칠이</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #2c5f8a;
+      --primary-light: #3a7abf;
+      --paid: #27ae60;
+      --unpaid: #e74c3c;
+      --proxy: #8e44ad;
+      --prepay: #f39c12;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d0d7e3;
+      --text: #2d3748;
+      --text-muted: #718096;
+      --team-a: #2c5f8a;
+      --team-b: #e07b39;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+      --shadow-md: 0 4px 12px rgba(0,0,0,.1), 0 2px 6px rgba(0,0,0,.07);
+      --shadow-lg: 0 8px 32px rgba(0,0,0,.15);
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    @media(max-width:400px){ html { font-size: 15px; } }
+    body { font-family: 'Apple SD Gothic Neo','Noto Sans KR',sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 1rem; }
+
+    header {
+      background: linear-gradient(135deg, #1a3f5c 0%, #2c5f8a 50%, #3a7abf 100%);
+      color: white;
+      padding: 18px 16px 14px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,.2);
+      border-bottom: 1px solid rgba(255,255,255,.15);
+    }
+    header h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: .02em; }
+    header p  { font-size: 0.85rem; opacity: .75; margin-top: 2px; }
+
+    /* ── 메인 탭 ── */
+    nav.main-nav { display: flex; background: white; border-bottom: 2px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    nav.main-nav button { flex: 1; padding: 13px 8px; border: none; background: none; font-size: 1rem; cursor: pointer; color: var(--text-muted); font-weight: 500; border-bottom: 3px solid transparent; transition: all .2s; white-space: nowrap; }
+    nav.main-nav button.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; background: linear-gradient(to bottom, rgba(44,95,138,.05), transparent); }
+
+    .container { padding: 14px; max-width: 960px; margin: 0 auto; }
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* ── 카드 그리드 ── */
+    .summary-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-bottom: 14px; }
+    @media(min-width:600px){ .summary-grid { grid-template-columns: repeat(3,1fr); } }
+    @media(min-width:860px){ .summary-grid { grid-template-columns: repeat(5,1fr); } }
+    .summary-card { background: var(--card); border-radius: 12px; padding: 13px; text-align: center; box-shadow: var(--shadow-sm); border: 1px solid rgba(0,0,0,.05); }
+    .summary-card .label { font-size: .8rem; color: var(--text-muted); margin-bottom: 5px; letter-spacing: .02em; text-transform: uppercase; }
+    .summary-card .value { font-size: 1.25rem; font-weight: 700; }
+    .sc-dues    { background: linear-gradient(135deg, #ebf5fb, #fff); }
+    .sc-dues .value    { color: var(--primary); }
+    .sc-extra   { background: linear-gradient(135deg, #eafaf1, #fff); }
+    .sc-extra .value   { color: #1a8a4a; }
+    .sc-settle  { background: linear-gradient(135deg, #fdf2f2, #fff); }
+    .sc-settle .value  { color: var(--unpaid); }
+    .sc-balance { background: linear-gradient(135deg, #fef9e7, #fff); }
+    .sc-balance .value { color: #b7770d; }
+    .sc-period  { background: linear-gradient(135deg, #f5eef8, #fff); }
+    .sc-period .value  { color: #8e44ad; }
+    /* 구분선 역할의 카드 — 현재금액 강조 */
+    .sc-balance { border: 1.5px solid #f3d17a; }
+
+    /* ── 멤버 그리드 ── */
+    .member-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-bottom: 14px; }
+    @media(min-width:600px){ .member-grid { grid-template-columns: repeat(3,1fr); } }
+    @media(min-width:800px){ .member-grid { grid-template-columns: repeat(5,1fr); } }
+    .member-card { background: var(--card); border-radius: 10px; padding: 13px 14px; box-shadow: var(--shadow-sm); border: 1px solid rgba(0,0,0,.05); border-left: 3px solid var(--primary); transition: transform .15s,box-shadow .15s; }
+    .member-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .member-card.has-unpaid { border-left-color: var(--unpaid); }
+    .member-name  { font-weight: 700; font-size: 1.05rem; margin-bottom: 3px; }
+    .member-total { font-size: .85rem; color: var(--text-muted); }
+    .member-stat  { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+    .badge { padding: 2px 7px; border-radius: 20px; font-size: .8rem; font-weight: 600; }
+    .badge-paid   { background: #d5f5e3; color: var(--paid); }
+    .badge-unpaid { background: #fde8e8; color: var(--unpaid); }
+    .badge-proxy  { background: #ede7f6; color: var(--proxy); }
+
+    /* ── 섹션 타이틀 ── */
+    .sec-title { font-size: 1rem; font-weight: 700; color: var(--primary); margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+
+    /* ── 테이블 공통 ── */
+    .table-wrap { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow-sm); border: 1px solid rgba(0,0,0,.06); overflow: hidden; margin-bottom: 14px; }
+    .table-wrap > .tw-head { padding: 13px 15px; font-size: 1.05rem; font-weight: 700; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .scroll-x { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th { background: linear-gradient(to bottom, #f5f8fc, #eef2f7); padding: 8px 10px; text-align: center; font-weight: 600; color: var(--text-muted); border-bottom: 2px solid var(--border); white-space: nowrap; }
+    td { padding: 7px 10px; text-align: center; border-bottom: 1px solid #eee; white-space: nowrap; transition: background .1s; }
+    tr:last-child td { border-bottom: none; }
+    td.col-month { text-align: left; font-weight: 600; color: var(--primary); }
+    tbody tr:nth-child(even) td { background: #fafbfc; }
+    tbody tr:hover td { background: #f0f7ff !important; }
+
+    /* ── 납부 셀 ── */
+    /* 1. 정상납부 (normal)     → 초록 */
+    .cell-paid    { color: var(--paid);   font-weight: 700; cursor: pointer; }
+    /* 2. 일괄납부 (bulk/normal with custom amt) → 파랑 */
+    .cell-bulk    { color: #2471a3;       font-weight: 700; cursor: pointer; }
+    /* 3. 선납·후납 / 커버      → 주황 */
+    .cell-prepay  { color: var(--prepay); font-weight: 700; cursor: pointer; }
+    .cell-covered { color: var(--prepay); font-weight: 600; cursor: pointer; opacity: .8; }
+    /* 4. 미납                  → 연회색 */
+    .cell-unpaid  { color: #c8c8c8; cursor: pointer; font-weight: 400; }
+    .cell-proxy   { color: var(--proxy);  font-weight: 700; cursor: pointer; }
+    .cell-paid:hover,.cell-bulk:hover,.cell-proxy:hover,.cell-prepay:hover,.cell-unpaid:hover,.cell-covered:hover { opacity: .65; }
+
+    /* ── 현재월 행 하이라이트 ── */
+    tr.current-month td { background: #fffbe6 !important; }
+    tr.current-month td.col-month { color: #b7770d; font-weight: 700; }
+    tr.current-month td.col-month::after { content: ' ◀'; font-size: .65rem; opacity: .7; }
+
+    /* ── 정산 목록 ── */
+    .settlement-list { padding: 4px 0; }
+    .s-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 15px; border-bottom: 1px solid #eee; gap: 8px; }
+    .s-item:last-child { border-bottom: none; }
+    .s-left { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .s-month { font-size: .8rem; color: var(--text-muted); }
+    .s-name  { font-weight: 600; font-size: .88rem; }
+    .s-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .s-amount { font-weight: 700; font-size: .95rem; }
+    .s-amount.minus { color: var(--unpaid); }
+    .s-amount.plus  { color: var(--paid); }
+    /* 더 보기 버튼 */
+    .s-more-btn { display: block; width: 100%; padding: 10px; border: none; background: #f8fafc; color: var(--primary); font-size: .9rem; font-weight: 700; cursor: pointer; border-top: 1px solid var(--border); transition: background .15s; }
+    .s-more-btn:hover { background: #eef2f7; }
+
+    /* ── 인라인 폼 ── */
+    .inline-form { padding: 12px 15px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+    .inline-form .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+    .inline-form .fg  { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 90px; }
+    .inline-form label { font-size: .82rem; font-weight: 600; color: var(--text-muted); }
+    .inline-form input, .inline-form select { padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; font-size: .85rem; width: 100%; }
+    .inline-form input:focus,.inline-form select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(44,95,138,.15); }
+
+    /* ── 버튼 ── */
+    .btn { padding: 8px 15px; border: none; border-radius: 9px; font-size: .85rem; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; box-shadow: 0 2px 6px rgba(44,95,138,.3); }
+    .btn-danger  { background: var(--unpaid); color: white; box-shadow: 0 2px 6px rgba(231,76,60,.25); }
+    .btn-warning { background: #f39c12; color: white; box-shadow: 0 2px 6px rgba(243,156,18,.25); }
+    .btn-sm      { padding: 4px 9px; font-size: .82rem; border-radius: 7px; }
+    .btn-ghost   { background: #eef2f7; color: var(--text); }
+
+    /* ── 정산 수입/지출 토글 ── */
+    .st-toggle { display: flex; border: 1.5px solid var(--border); border-radius: 9px; overflow: hidden; }
+    .st-toggle button { flex: 1; padding: 7px 10px; border: none; background: white; font-size: .9rem; font-weight: 600; cursor: pointer; color: var(--text-muted); transition: all .15s; }
+    .st-toggle button.active-income  { background: var(--paid);   color: white; }
+    .st-toggle button.active-expense { background: var(--unpaid); color: white; }
+
+    /* ── 모달 ── */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); backdrop-filter: blur(2px); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: white; border-radius: 16px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); border: 1px solid rgba(0,0,0,.08); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 15px 17px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: white; z-index: 1; }
+    .modal-head h3 { font-size: 1.05rem; }
+    .modal-close { background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted); line-height: 1; }
+    .modal-body { padding: 14px 17px; }
+    .m-stat { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: .88rem; }
+    .m-stat:last-child { border-bottom: none; }
+    .m-stat .lbl { color: var(--text-muted); }
+    .m-stat .val { font-weight: 700; }
+
+    /* ── 셀 팝업 ── */
+    .popup { display: none; position: fixed; z-index: 300; background: white; border-radius: 14px; box-shadow: 0 6px 28px rgba(0,0,0,.22); border: 1px solid rgba(0,0,0,.08); padding: 12px 14px 14px; min-width: 240px; max-width: 288px; max-height: 90vh; overflow-y: auto; }
+    .popup.open { display: block; }
+    .popup-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+    .popup-header h4 { font-size: .85rem; color: var(--text-muted); font-weight: 600; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .popup-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .popup input { padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; font-size: .88rem; width: 100%; margin-top: 2px; }
+    .popup input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(44,95,138,.15); }
+
+    /* 셀 팝업 — 4개 타입 버튼 */
+    .cell-type-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .ctb { padding: 8px 4px; border: 1.5px solid var(--border); border-radius: 9px; font-size: .78rem; font-weight: 600; cursor: pointer; background: white; color: var(--text-muted); transition: all .13s; text-align: center; line-height: 1.35; }
+    .ctb:hover { border-color: var(--primary); color: var(--primary); background: #f0f4fa; }
+    .ctb.active-normal  { background: #d5f5e3; color: var(--paid);    border-color: var(--paid);    }
+    .ctb.active-bulk    { background: #e8f4fd; color: #2471a3;         border-color: #2471a3;        }
+    .ctb.active-flex    { background: #fffbf0; color: var(--prepay);  border-color: var(--prepay);  }
+    .ctb.active-unpaid  { background: #fde8e8; color: var(--unpaid);  border-color: var(--unpaid);  }
+
+    /* 팝업 서브 입력 영역 */
+    .popup-sub { margin-top: 2px; }
+    .popup-sub-label { font-size: .82rem; font-weight: 600; color: var(--text-muted); margin: 8px 0 3px; }
+
+    /* 선·후납 내부 탭 */
+    .flex-dir-btns { display: flex; gap: 6px; margin-bottom: 4px; }
+    .fdb { flex: 1; padding: 6px 4px; border: 1.5px solid var(--border); border-radius: 7px; font-size: .84rem; font-weight: 600; cursor: pointer; background: white; color: var(--text-muted); transition: all .13s; text-align: center; }
+    .fdb.active-pre  { background: var(--prepay); color: white; border-color: var(--prepay); }
+    .fdb.active-post { background: #2471a3;        color: white; border-color: #2471a3; }
+
+    /* ── 범례 ── */
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: .82rem; padding: 8px 15px; background: #f8fafc; border-bottom: 1px solid var(--border); }
+    .legend span { display: flex; align-items: center; gap: 4px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    /* ── 선납 정보 박스 ── */
+    .prepay-box { background: #fffbf0; border: 1px solid #f3d17a; border-radius: 8px; padding: 8px 10px; font-size: .8rem; margin-bottom: 4px; }
+    .empty-state { text-align: center; padding: 36px 20px; color: var(--text-muted); font-size: .9rem; }
+
+    /* ── 연도 탭 ── */
+    .year-tab { padding: 3px 12px; border: 1.5px solid var(--border); border-radius: 20px; font-size: .88rem; font-weight: 600; cursor: pointer; background: white; color: var(--text-muted); transition: all .15s; }
+    .year-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .year-tab:hover:not(.active) { background: #eef2f7; }
+
+    /* ════════════════════════════════════
+       풋살 탭
+    ════════════════════════════════════ */
+
+    /* 연간/통산 탭 네비 */
+    .fyr-tab-wrap { }
+    .fyr-tab-nav { display: flex; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; border: 1px solid rgba(0,0,0,.1); border-bottom: none; }
+    .fyr-tab-nav button { flex: 1; padding: 9px 6px; border: none; border-right: 1px solid rgba(0,0,0,.1); background: #e8eef5; font-size: .9rem; font-weight: 700; cursor: pointer; color: var(--text-muted); transition: all .18s; white-space: nowrap; }
+    .fyr-tab-nav button:last-child { border-right: none; }
+    .fyr-tab-nav button.active { background: linear-gradient(135deg, #1a3a5c, #2c5f8a); color: white; }
+
+    /* 연간 기록 섹션 */
+    .fs-year-record { background: var(--card); border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow-sm); border: 1px solid rgba(0,0,0,.07); overflow: hidden; }
+    .fs-year-record-head { display: flex; align-items: center; justify-content: space-between; padding: 11px 15px; background: linear-gradient(135deg, #1a3a5c, #2c5f8a); }
+    .fs-year-record-head .fyr-title { font-size: .95rem; font-weight: 700; color: white; }
+    .fs-year-record-head .fyr-year  { font-size: .78rem; color: rgba(255,255,255,.75); background: rgba(255,255,255,.15); border-radius: 12px; padding: 2px 10px; }
+    .fyr-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; }
+    @media(min-width:400px){ .fyr-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media(min-width:600px){ .fyr-grid { grid-template-columns: repeat(5, 1fr); } }
+    .fyr-item { padding: 14px 8px 12px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; }
+    /* 2열: 짝수번째 우측 보더 없음 */
+    .fyr-item:nth-child(2n) { border-right: none; }
+    @media(min-width:400px){ .fyr-item:nth-child(2n){ border-right: 1px solid var(--border); } .fyr-item:nth-child(3n){ border-right: none; } }
+    @media(min-width:600px){ .fyr-item:nth-child(3n){ border-right: 1px solid var(--border); } .fyr-item:nth-child(5n){ border-right: none; } }
+    /* 마지막 행 보더 없애기 */
+    .fyr-grid .fyr-item:nth-last-child(-n+5) { border-bottom: none; }
+    @media(max-width:599px){ .fyr-grid .fyr-item:nth-last-child(-n+2) { border-bottom: none; } .fyr-grid .fyr-item:nth-last-child(-n+5) { border-bottom: 1px solid var(--border); } }
+    .fyr-item .fyr-label { font-size: .76rem; color: var(--text-muted); font-weight: 600; letter-spacing: .01em; margin-bottom: 4px; }
+    .fyr-item .fyr-val   { font-size: .9rem; font-weight: 700; color: var(--text); line-height: 1.4; }
+    .fyr-item .fyr-val .fyr-name { color: var(--primary); }
+    .fyr-item .fyr-val .fyr-num  { font-size: .8rem; color: var(--text-muted); margin-left: 2px; }
+    .fyr-item .fyr-tie  { font-size: .77rem; color: var(--text-muted); margin-top: 3px; }
+    .fyr-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--border); display: block; margin: 0 auto 8px; box-shadow: 0 2px 6px rgba(0,0,0,.13); }
+    .fyr-avatar-ph { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg,#dce8f5,#c8d8ec); border: 2.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin: 0 auto 8px; }
+
+    /* 프로필 사진 */
+    .member-avatar { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid var(--border); background: #e8eef5; display: block; margin: 0 auto 10px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+    .member-avatar-placeholder { width: 76px; height: 76px; border-radius: 50%; background: linear-gradient(135deg,#dce8f5,#c8d8ec); border: 3px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; margin: 0 auto 10px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .fs-player-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border); vertical-align: middle; margin-right: 4px; }
+    .fs-player-avatar-placeholder { width: 28px; height: 28px; border-radius: 50%; background: #dce8f5; border: 1.5px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; vertical-align: middle; margin-right: 4px; }
+    /* 프로필 업로드 모달 */
+    .photo-modal-backdrop { position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s; }
+    .photo-modal-backdrop.open { opacity:1;pointer-events:auto; }
+    .photo-modal { background:white;border-radius:16px;padding:24px 20px;width:min(340px,92vw);text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.18); }
+    .photo-preview-wrap { width:100px;height:100px;border-radius:50%;background:#e8eef5;margin:12px auto;overflow:hidden;border:2px solid var(--border); }
+    .photo-preview-wrap img { width:100%;height:100%;object-fit:cover; }
+
+    /* 서브탭 */
+    .fs-sub-nav { display: flex; border-bottom: 2px solid var(--border); margin: 14px 0 0; background: white; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; box-shadow: var(--shadow-sm); }
+    .fs-sub-nav button { flex: 1; padding: 11px 8px; border: none; background: none; font-size: .97rem; font-weight: 600; cursor: pointer; color: var(--text-muted); border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all .18s; }
+    .fs-sub-nav button.active { color: var(--primary); border-bottom-color: var(--primary); background: linear-gradient(to bottom,rgba(44,95,138,.04),transparent); }
+
+    /* 순위표 */
+    .rank-win  { color: var(--paid);      font-weight: 700; }
+    .rank-lose { color: var(--unpaid); }
+    .rank-draw { color: var(--text-muted); }
+    tr.rank-top td { background: linear-gradient(135deg, #fffde7, #fff8e1) !important; }
+
+    /* 날짜 카드 */
+    .fs-day-summary { display: flex; gap: 6px; padding: 8px 15px; background: #f8fafc; border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center; }
+    .fds-chip { display: inline-flex; align-items: center; gap: 4px; background: white; border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; font-size: .82rem; font-weight: 600; }
+    .fds-chip.mvp  { background: #fff8e1; border-color: #f3d17a; color: #b7770d; }
+    .fds-chip.goal { background: #e8f8ef; border-color: #a9dfbf; color: #1a8a4a; }
+    .fds-chip.top-win { background: #eaf3fb; border-color: #aed6f1; color: var(--primary); }
+
+    /* 일별 개인 현황 테이블 */
+    .fs-day-player-table { padding: 8px 15px 10px; background: #f8fafc; border-bottom: 1px solid var(--border); }
+    .fs-day-player-table table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    .fs-day-player-table thead tr { background: transparent; }
+    .fs-day-player-table th { padding: 4px 8px; text-align: center; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+    .fs-day-player-table th:first-child { text-align: left; }
+    .fs-day-player-table td { padding: 4px 8px; text-align: center; border-bottom: 1px solid #eef0f3; }
+    .fs-day-player-table td:first-child { text-align: left; font-weight: 600; }
+    .fs-day-player-table tbody tr:last-child td { border-bottom: none; }
+    .fs-day-player-table .fw { color: #1a8a4a; font-weight: 700; }
+    .fs-day-player-table .fl { color: #e74c3c; font-weight: 700; }
+    .fs-day-player-table .fd { color: #888; }
+    .fs-day-player-table .fg { color: #b7770d; font-weight: 700; }
+    .fs-day-player-table .fp { color: #6c3fc5; font-weight: 700; }
+    .fs-day-player-table .fp.pos { color: #6c3fc5; }
+    .fs-day-player-table .fp.neg { color: #e74c3c; }
+    .fs-mvp-row td { background: #fffde7; }
+    .fs-mvp-row td:first-child { color: #b7770d; }
+    .fpt-formula { font-size: .76rem; color: var(--text-muted); text-align: right; padding: 5px 4px 0; letter-spacing: .01em; }
+    /* 정렬 헤더 */
+    .fs-day-player-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+    .fs-day-player-table th.sortable:hover { color: var(--primary); }
+    .fs-day-player-table th.sort-asc::after  { content: ' ▲'; font-size: .6rem; color: var(--primary); }
+    .fs-day-player-table th.sort-desc::after { content: ' ▼'; font-size: .6rem; color: var(--primary); }
+
+    /* 연도 구분선 */
+    .fs-year-divider { display: flex; align-items: center; gap: 10px; margin: 20px 0 10px; }
+    .fs-year-divider::before, .fs-year-divider::after { content:''; flex:1; height:1px; background: linear-gradient(to right, var(--border), transparent); }
+    .fs-year-divider::before { background: linear-gradient(to left, var(--border), transparent); }
+    .fyd-year { font-size: .96rem; font-weight: 800; color: var(--primary); white-space: nowrap; padding: 4px 14px; background: linear-gradient(135deg,#eaf3fb,#d6e9f8); border-radius: 20px; border: 1px solid #aed6f1; }
+    .fyd-stat  { font-size: .82rem; color: var(--text-muted); white-space: nowrap; }
+
+    /* 날짜 섹션 */
+    .fs-day { background: var(--card); border-radius: 12px; box-shadow: var(--shadow-sm); border: 1px solid rgba(0,0,0,.07); margin-bottom: 16px; overflow: hidden; }
+    .fs-day-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; background: linear-gradient(135deg, #f0f5fb, #e8eef5); border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 6px; }
+    .fs-day-head .fd-date { font-weight: 700; font-size: 1.05rem; color: var(--primary); }
+    .fs-day-head .fd-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* 경기 카드 */
+    .fs-game { border-bottom: 1px solid #eee; }
+    .fs-game:last-child { border-bottom: none; }
+    .fs-game-inner { display: grid; grid-template-columns: 1fr auto 1fr; }
+    .fs-team { padding: 10px 8px; }
+    .fs-team.ta { text-align: center; border-right: 1px solid #eee; }
+    .fs-team.tb { text-align: center; border-left:  1px solid #eee; }
+    .fs-team.winner { background: linear-gradient(135deg, #e8f8ef, #d5f5e3); }
+    .fs-team.loser  { background: #fafafa; opacity: .8; }
+    .fs-team-label  { font-size: .78rem; font-weight: 700; margin-bottom: 6px; letter-spacing: .03em; }
+    .fs-team-label.a { color: var(--team-a); }
+    .fs-team-label.b { color: var(--team-b); }
+    /* 멤버 가로 배치 */
+    .fs-members { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .fs-member-chip { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 44px; }
+    .fs-member-chip img,
+    .fs-member-chip .fs-chip-ph { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); display: block; }
+    .fs-member-chip .fs-chip-ph { background: linear-gradient(135deg,#dce8f5,#c8d8ec); display: flex; align-items: center; justify-content: center; font-size: .85rem; font-weight: 700; color: var(--primary); }
+    .fs-member-chip .fs-chip-name { font-size: .75rem; font-weight: 600; color: var(--text); line-height: 1.2; text-align: center; max-width: 44px; word-break: keep-all; }
+    .fs-scorers { font-size: .82rem; color: var(--text-muted); margin-top: 5px; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+    .fs-scorers span { display: inline-block; background: #eef2f7; border-radius: 10px; padding: 1px 6px; }
+    .fs-vs { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 10px; gap: 3px; min-width: 54px; }
+    .fs-score { font-size: 1.3rem; font-weight: 800; color: var(--text); letter-spacing: .05em; }
+    .fs-result-badge { font-size: .78rem; font-weight: 700; padding: 2px 6px; border-radius: 10px; }
+    .fs-result-badge.win  { background: #d5f5e3; color: var(--paid); }
+    .fs-result-badge.draw { background: #eee;    color: var(--text-muted); }
+    .fs-game-num { font-size: .78rem; color: var(--text-muted); }
+    .fs-game-btns { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; align-items: center; }
+    .fs-del-btn  { font-size: .72rem; padding: 2px 6px; }
+    .fs-edit-btn { font-size: .72rem; padding: 2px 6px; background: #eaf3fb; color: var(--primary); border: 1px solid #aed6f1; border-radius: 4px; cursor: pointer; }
+
+    /* 경기 추가 모달 */
+    .game-modal { max-width: 580px; }
+    .gm-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); margin: 14px 0 5px; }
+    .gm-label:first-child { margin-top: 0; }
+
+    /* 팀 배정 버튼 */
+    .member-check-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-bottom: 6px; }
+    @media(min-width:480px){ .member-check-grid { grid-template-columns: repeat(5,1fr); } }
+    .mcb { padding: 7px 4px; border: 1.5px solid var(--border); border-radius: 8px; font-size: .78rem; font-weight: 600; cursor: pointer; background: white; color: var(--text-muted); transition: all .15s; text-align: center; line-height: 1.3; }
+    .mcb.sel-a { background: var(--team-a); color: white; border-color: var(--team-a); }
+    .mcb.sel-b { background: var(--team-b); color: white; border-color: var(--team-b); }
+
+    /* 팀 미리보기 */
+    .team-preview { display: flex; gap: 8px; margin: 8px 0; }
+    .team-box { flex: 1; background: #f8fafc; border-radius: 8px; padding: 8px 10px; font-size: .8rem; }
+    .team-box .tb-label { font-weight: 700; margin-bottom: 4px; font-size: .8rem; }
+    .team-box.a .tb-label { color: var(--team-a); }
+    .team-box.b .tb-label { color: var(--team-b); }
+
+    /* 스코어 + 결과 */
+    .score-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+    .score-input { width: 56px; padding: 8px; text-align: center; border: 1.5px solid var(--border); border-radius: 8px; font-size: 1.1rem; font-weight: 700; }
+    .score-sep { font-size: 1.1rem; font-weight: 700; color: var(--text-muted); }
+
+    /* 골 기록 */
+    .goal-grid { display: flex; gap: 8px; margin-top: 6px; }
+    .goal-col { flex: 1; }
+    .goal-col .gc-label { font-size: .82rem; font-weight: 700; margin-bottom: 4px; }
+    .goal-col.a .gc-label { color: var(--team-a); }
+    .goal-col.b .gc-label { color: var(--team-b); }
+    .goal-member-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    /* 득점자 카드 — +/- 버튼 스타일 */
+    .gmb { display: inline-flex; align-items: center; gap: 0; border: 1.5px solid var(--border); border-radius: 22px; font-size: .84rem; font-weight: 600; background: white; color: var(--text-muted); transition: all .12s; overflow: hidden; }
+    .gmb .gmb-name { padding: 5px 8px; pointer-events: none; white-space: nowrap; }
+    .gmb .gmb-cnt  { padding: 5px 4px; font-weight: 800; pointer-events: none; min-width: 14px; text-align: center; }
+    .gmb .gmb-btn  { padding: 5px 7px; cursor: pointer; border: none; background: none; font-size: .85rem; font-weight: 700; line-height: 1; transition: background .1s; color: inherit; }
+    .gmb .gmb-btn:hover { background: rgba(0,0,0,.08); }
+    .gmb.active-a  { background: var(--team-a); color: white; border-color: var(--team-a); }
+    .gmb.active-b  { background: var(--team-b); color: white; border-color: var(--team-b); }
+    .gmb.active-a .gmb-btn:hover { background: rgba(255,255,255,.2); }
+    .gmb.active-b .gmb-btn:hover { background: rgba(255,255,255,.2); }
+
+    /* 연도별 탭 (풋살) */
+    .fs-year-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 10px 0 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🤝 뭉칠이</h1>
+  <p>Ver.20260219-v7 · <span id="headerDate"></span></p>
+</header>
+
+<!-- 메인 탭: 회비 / 풋살 -->
+<nav class="main-nav">
+  <button class="active" onclick="showMain('dues',this)">💰 회비</button>
+  <button onclick="showMain('futsal',this)">⚽ 풋살</button>
+</nav>
+
+<div class="container">
+
+  <!-- ══════════ 회비 탭 ══════════ -->
+  <div id="tab-dues" class="tab-section active">
+
+    <!-- 요약 카드 (총납부·지출·잔액·운영기간) -->
+    <div class="summary-grid" id="summaryGrid" style="margin-top:14px"></div>
+
+    <!-- 멤버별 현황 -->
+    <p class="sec-title">멤버별 현황 <span id="memberGridDate" style="font-size:.75rem;font-weight:400;color:var(--text-muted)"></span></p>
+    <div class="member-grid" id="memberGrid"></div>
+
+    <!-- 월별 납부 현황표 -->
+    <div class="table-wrap">
+      <div class="tw-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span>월별 납부 현황</span>
+          <div id="yearTabs" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-ghost btn-sm" onclick="exportExcel()" title="엑셀 파일로 내보내기">📥 엑셀 저장</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddMonthPopup()">+ 연도 추가</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--paid)"></span>정상납부</span>
+        <span><span class="dot" style="background:#2471a3"></span>일괄납부</span>
+        <span><span class="dot" style="background:var(--prepay)"></span>선납·후납</span>
+        <span><span class="dot" style="background:#d0d0d0"></span>미납 (클릭=편집)</span>
+      </div>
+      <div class="scroll-x"><table id="payTable"></table></div>
+    </div>
+
+    <!-- 정산 내역 -->
+    <div class="table-wrap">
+      <div class="tw-head">🧾 정산 내역</div>
+      <div class="inline-form">
+        <div class="row">
+          <div class="fg" style="min-width:110px"><label>날짜</label><input type="date" id="sDate" /></div>
+          <div class="fg" style="min-width:80px"><label>구분</label>
+            <div class="st-toggle">
+              <button id="stBtnExpense" class="active-expense" onclick="setStType('expense')">지출</button>
+              <button id="stBtnIncome"  onclick="setStType('income')">수입</button>
+            </div>
+          </div>
+          <div class="fg"><label>항목</label><input type="text" id="sName" placeholder="예: 5월풋살" /></div>
+          <div class="fg" style="min-width:100px"><label>금액</label><input type="text" id="sAmount" placeholder="120,000" inputmode="numeric" oninput="fmtBulkInput(this)" /></div>
+          <button class="btn btn-primary" style="align-self:flex-end;white-space:nowrap" onclick="addSettlement()">+ 추가</button>
+        </div>
+      </div>
+      <div class="settlement-list" id="settlementList"></div>
+    </div>
+
+  </div><!-- /tab-dues -->
+
+  <!-- ══════════ 풋살 탭 ══════════ -->
+  <div id="tab-futsal" class="tab-section">
+
+    <!-- 연간 기록 / 통산 기록 탭 (탭 버튼은 JS가 동적 생성) -->
+    <div class="fyr-tab-wrap" style="margin-top:14px">
+      <nav class="fyr-tab-nav" id="fyrTabNav"></nav>
+      <div id="fsYearRecord"></div>
+      <div id="fsAllRecord" style="display:none"></div>
+    </div>
+
+    <!-- 서브탭 -->
+    <nav class="fs-sub-nav">
+      <button class="active" id="fsBtnDays"  onclick="showFsSub('days',this)">📅 날짜별 기록</button>
+      <button id="fsBtnStats" onclick="showFsSub('stats',this)">📊 연도별 통계</button>
+    </nav>
+
+    <!-- 날짜별 기록 -->
+    <div id="fs-section-days">
+      <div style="display:flex;justify-content:flex-end;gap:6px;padding:10px 0 6px">
+        <button class="btn btn-ghost btn-sm" onclick="exportFutsalExcel()" title="풋살 데이터 엑셀로 내보내기">📥 엑셀 저장</button>
+        <button class="btn btn-primary btn-sm" onclick="openGameModal()">+ 경기 추가</button>
+      </div>
+      <div id="futsalGameList"></div>
+    </div>
+
+    <!-- 연도별 통계 -->
+    <div id="fs-section-stats" style="display:none">
+      <div class="table-wrap" style="margin-top:12px">
+        <div class="tw-head">
+          <span>📊 연도별 누적 통계</span>
+          <div class="fs-year-tabs" id="fsYearTabs"></div>
+        </div>
+        <div class="scroll-x"><table id="futsalRankTable"></table></div>
+      </div>
+    </div>
+
+
+  </div>
+
+</div><!-- /container -->
+
+<!-- ── 멤버 상세 모달 ── -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeMemberModal(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">멤버 상세</h3>
+      <button class="modal-close" onclick="closeMemberModal()">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ── 프로필 사진 업로드 모달 ── -->
+<div class="photo-modal-backdrop" id="photoModalBackdrop" onclick="closePhotoModal(event)">
+  <div class="photo-modal">
+    <h3 style="margin:0 0 4px;font-size:1rem" id="photoModalName"></h3>
+    <p style="font-size:.78rem;color:var(--text-muted);margin:0 0 8px">프로필 사진을 설정하세요</p>
+    <div class="photo-preview-wrap" id="photoPreviewWrap">
+      <img id="photoPreviewImg" src="" alt="" style="display:none">
+      <div id="photoPreviewPlaceholder" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.5rem">👤</div>
+    </div>
+    <label style="display:inline-block;margin-bottom:8px">
+      <input type="file" accept="image/*" id="photoFileInput" style="display:none" onchange="onPhotoFileChange(event)">
+      <span class="btn btn-primary btn-sm" style="cursor:pointer">📷 사진 선택</span>
+    </label>
+    <div id="photoDeleteBtn" style="display:none;margin-bottom:8px">
+      <button class="btn btn-danger btn-sm" onclick="deletePhoto()">🗑 사진 삭제</button>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
+      <button class="btn btn-primary" onclick="savePhoto()">저장</button>
+      <button class="btn" onclick="closePhotoModal()">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 정산 수정 모달 ── -->
+<div class="modal-backdrop" id="editSettleBackdrop" onclick="closeEditSettle(event)">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head">
+      <h3>정산 내역 수정</h3>
+      <button class="modal-close" onclick="closeEditSettle()">×</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
+      <div class="fg"><label style="font-size:.75rem;font-weight:600;color:var(--text-muted)">날짜</label><input type="date" id="eDate" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:.9rem;width:100%;margin-top:3px" /></div>
+      <div class="fg"><label style="font-size:.75rem;font-weight:600;color:var(--text-muted)">구분</label>
+        <div class="st-toggle" style="margin-top:3px">
+          <button id="eBtnExpense" onclick="setEditType('expense')">지출</button>
+          <button id="eBtnIncome"  onclick="setEditType('income')">수입</button>
+        </div>
+      </div>
+      <div class="fg"><label style="font-size:.75rem;font-weight:600;color:var(--text-muted)">항목</label><input type="text" id="eName" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:.9rem;width:100%;margin-top:3px" /></div>
+      <div class="fg"><label style="font-size:.75rem;font-weight:600;color:var(--text-muted)">금액</label><input type="text" id="eAmount" inputmode="numeric" oninput="fmtBulkInput(this)" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:.9rem;width:100%;margin-top:3px" /></div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn btn-primary" style="flex:1" onclick="saveEditSettle()">저장</button>
+        <button class="btn btn-ghost"   style="flex:1" onclick="closeEditSettle()">취소</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 셀 편집 팝업 ── -->
+<div class="popup" id="cellPopup">
+  <!-- 제목 + 저장/취소 버튼 한 줄 -->
+  <div class="popup-header">
+    <h4 id="popupTitle">납부 편집</h4>
+    <div class="popup-actions">
+      <button class="btn btn-primary btn-sm" onclick="applyCell()">저장</button>
+      <button class="btn btn-ghost btn-sm" onclick="closePopup()">✕</button>
+    </div>
+  </div>
+
+  <!-- 4개 타입 버튼 -->
+  <div class="cell-type-btns">
+    <button class="ctb" id="ctbNormal"  onclick="selectCellType('normal')">✅ 정상납부<br><small>20,000원</small></button>
+    <button class="ctb" id="ctbBulk"   onclick="selectCellType('bulk')">💳 일괄납부<br><small>금액 직접 입력</small></button>
+    <button class="ctb" id="ctbFlex"   onclick="selectCellType('flex')">📅 선·후납<br><small>납부월 지정</small></button>
+    <button class="ctb" id="ctbUnpaid" onclick="selectCellType('unpaid')">❌ 미납<br><small>기록 삭제</small></button>
+  </div>
+
+  <!-- 일괄납부 서브 -->
+  <div class="popup-sub" id="subBulk" style="display:none">
+    <div class="popup-sub-label">금액</div>
+    <input type="text" id="bulkAmount" placeholder="예: 60,000" inputmode="numeric" oninput="fmtBulkInput(this)" />
+  </div>
+
+  <!-- 선·후납 서브 -->
+  <div class="popup-sub" id="subFlex" style="display:none">
+    <div class="flex-dir-btns">
+      <button class="fdb" id="fdbPre"  onclick="selectFlexDir('prepay')">선납</button>
+      <button class="fdb" id="fdbPost" onclick="selectFlexDir('postpay')">후납</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 월 추가 팝업 ── -->
+<div class="popup" id="addMonthPopup">
+  <h4>연도 추가</h4>
+  <div class="row"><input type="number" id="newYearInput" placeholder="예: 2027" min="2020" max="2099" style="padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:.88rem;width:100%" /></div>
+  <div class="popup-actions" style="margin-top:10px">
+    <button class="btn btn-primary btn-sm" onclick="doAddYear()">추가</button>
+    <button class="btn btn-ghost btn-sm" onclick="closeAllPopups()">취소</button>
+  </div>
+</div>
+
+<!-- ── 이자 편집 팝업 ── -->
+<div class="popup" id="interestPopup">
+  <div class="popup-header">
+    <h4 id="interestPopupTitle">이자 입력</h4>
+    <div class="popup-actions">
+      <button class="btn btn-primary btn-sm" onclick="applyInterest()">저장</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeAllPopups()">✕</button>
+    </div>
+  </div>
+  <div style="font-size:.75rem;color:var(--text-muted);margin-bottom:6px">금액 (0 입력 시 삭제)</div>
+  <input type="text" id="interestAmount" placeholder="예: 50,000" inputmode="numeric" oninput="fmtBulkInput(this)" />
+</div>
+
+<!-- ── 풋살 경기 추가 모달 ── -->
+<div class="modal-backdrop" id="gameModalBackdrop" onclick="closeGameModal(event)">
+  <div class="modal game-modal">
+    <div class="modal-head">
+      <h3 id="gameModalTitle">⚽ 경기 추가</h3>
+      <button class="modal-close" onclick="closeGameModal()">×</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="gm-label">날짜</div>
+      <input type="date" id="gmDate" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:.9rem" />
+
+      <div class="gm-label" style="margin-top:16px">팀 구성
+        <span style="font-weight:400;color:var(--text-muted);font-size:.72rem"> · 클릭: 미배정 → 팀A → 팀B</span>
+      </div>
+      <div class="member-check-grid" id="gmMemberGrid"></div>
+      <div class="team-preview">
+        <div class="team-box a"><div class="tb-label">팀 A</div><div id="gmTeamAPreview" style="font-size:.8rem;color:var(--text-muted)">-</div></div>
+        <div class="team-box b"><div class="tb-label">팀 B</div><div id="gmTeamBPreview" style="font-size:.8rem;color:var(--text-muted)">-</div></div>
+      </div>
+
+      <div class="gm-label">골 기록 <span style="font-weight:400;color:var(--text-muted);font-size:.72rem"> · +/− 버튼으로 득점 입력 → 스코어 자동 계산</span></div>
+
+      <!-- 스코어 미리보기 (자동) -->
+      <div id="gmScorePreview" style="display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0 6px;font-size:1.4rem;font-weight:800;letter-spacing:.05em">
+        <span style="color:var(--team-a)" id="gmScorePreviewA">0</span>
+        <span style="font-size:.9rem;color:var(--text-muted)">:</span>
+        <span style="color:var(--team-b)" id="gmScorePreviewB">0</span>
+        <span id="gmResultPreview" style="font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:20px;background:#eee;color:var(--text-muted)">미정</span>
+      </div>
+
+      <div class="goal-grid">
+        <div class="goal-col a">
+          <div class="gc-label">팀A 득점자</div>
+          <div class="goal-member-grid" id="gmGoalA"></div>
+        </div>
+        <div class="goal-col b">
+          <div class="gc-label">팀B 득점자</div>
+          <div class="goal-member-grid" id="gmGoalB"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:18px">
+        <button class="btn btn-primary" style="flex:1" onclick="saveGame()">저장</button>
+        <button class="btn btn-ghost"   style="flex:1" onclick="closeGameModal()">취소</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay" style="display:none;position:fixed;inset:0;z-index:150"
+     onclick="closeAllPopups()"></div>
+
+<script>
+// ════════════════════════════════════
+// 데이터 상수
+// ════════════════════════════════════
+const MEMBERS = ['박지호','신현택','김근정','박성현','한상원','이도준','백두산','박금효','이상훈'];
+
+const DEFAULT_PAYMENTS = {
+  '2023-02': {
+    '박지호': {amount:20000,  type:'normal'},
+    '신현택': {amount:220000, type:'prepay'},
+    '김근정': {amount:20000,  type:'normal'},
+    '박성현': {amount:20000,  type:'normal'},
+    '한상원': {amount:20000,  type:'normal'},
+    '이도준': {amount:20000,  type:'normal'},
+    '백두산': {amount:20000,  type:'normal'},
+    '박금효': {amount:20000,  type:'normal'},
+    '이상훈': {amount:220000, type:'prepay'},
+  },
+  '2023-03': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-04': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-05': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-06': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-07': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-08': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-09': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-10': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-11': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2023-12': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-01': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'},'이상훈':{amount:240000,type:'prepay'} },
+  '2024-02': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-03': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-04': { '박지호':{amount:20000,type:'normal'},'신현택':{amount:240000,type:'prepay'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-05': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-06': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-07': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-08': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-09': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-10': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-11': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'박성현':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2024-12': { '박지호':{amount:20000,type:'normal'},'김근정':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'박금효':{amount:20000,type:'normal'} },
+  '2025-01': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-02': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-03': { '박지호':{amount:20000,type:'normal'},'신현택':{amount:240000,type:'prepay'},'김근정':{amount:60000,type:'normal'},'박성현':{amount:80000,type:'normal'},'한상원':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:100000,type:'normal'} },
+  '2025-04': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'},'이상훈':{amount:240000,type:'prepay'} },
+  '2025-05': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-06': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-07': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-08': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-09': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-10': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-11': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2025-12': { '박지호':{amount:20000,type:'normal'},'이도준':{amount:20000,type:'normal'},'백두산':{amount:20000,type:'normal'} },
+  '2026-01': { '박지호':{amount:20000,type:'normal'} },
+};
+
+const DEFAULT_SETTLEMENTS = [
+  {month:'2023-02',name:'2월풋살',     amount:-140000},
+  {month:'2023-02',name:'2월풋살내기', amount:-1814500},
+  {month:'2023-04',name:'4월풋살',     amount:-100000},
+  {month:'2023-04',name:'4월풋살내기', amount:70000},
+  {month:'2023-05',name:'5월풋살',     amount:-120000},
+  {month:'2023-05',name:'5월풋살내기', amount:50000},
+  {month:'2023-05',name:'5월1차회식',  amount:-288000},
+  {month:'2023-09',name:'9월풋살',     amount:-45000},
+  {month:'2023-12',name:'12월송년회',  amount:-946600},
+  {month:'2023-12',name:'12월금포정산',amount:-3000},
+  {month:'2024-02',name:'2월풋살',     amount:-120000},
+  {month:'2024-02',name:'2월풋살내기', amount:60000},
+  {month:'2024-03',name:'3월풋살',     amount:-120000},
+  {month:'2024-04',name:'3월풋살내기', amount:58100},
+  {month:'2024-05',name:'4월풋살',     amount:-100000},
+  {month:'2024-06',name:'4월풋살내기', amount:50000},
+  {month:'2024-07',name:'5월풋살',     amount:-120000},
+  {month:'2024-08',name:'5월풋살내기', amount:60000},
+  {month:'2024-09',name:'8월풋살',     amount:-120000},
+  {month:'2024-10',name:'8월풋살내기', amount:60000},
+  {month:'2024-11',name:'1월풋살',     amount:-120000},
+  {month:'2024-12',name:'1월풋살잔돈', amount:120000},
+  {month:'2025-01',name:'3월풋살',     amount:-120000},
+  {month:'2025-02',name:'3월풋살내기', amount:60000},
+];
+
+const DEFAULT_INTERESTS = [
+  {round:18, amount:5600000},
+];
+
+// 월별 이자: { 'YYYY-MM': amount }
+const DEFAULT_INTEREST_MAP = {};
+
+// 풋살 데이터 구조:
+// [{
+//   id: string,
+//   date: 'YYYY-MM-DD',
+//   settles: [{name,amount}],   // 일별 정산
+//   games: [{
+//     teamA: [name,...],
+//     teamB: [name,...],
+//     scoreA: number,
+//     scoreB: number,
+//     goalA: {name: count},     // 팀A 득점자
+//     goalB: {name: count},     // 팀B 득점자
+//   }]
+// }]
+const DEFAULT_FUTSAL = [];
+
+const PREPAY_INFO = {
+  '신현택': [
+    {paidAt:'2023-02', covers:'23년2월~23년12월', months:11, amount:220000},
+    {paidAt:'2024-04', covers:'24년4월~25년3월',  months:12, amount:240000},
+    {paidAt:'2025-03', covers:'25년3월~26년2월',  months:12, amount:240000},
+  ],
+  '이상훈': [
+    {paidAt:'2023-02', covers:'23년2월~23년12월', months:11, amount:220000},
+    {paidAt:'2024-01', covers:'24년1월~24년12월', months:12, amount:240000},
+    {paidAt:'2025-04', covers:'25년4월~26년3월',  months:12, amount:240000},
+  ],
+};
+
+// ════════════════════════════════════
+// localStorage
+// ════════════════════════════════════
+const DATA_VERSION = '20260220-v1';
+
+function loadData() {
+  try {
+    const storedVer = localStorage.getItem('mc_version');
+    if (storedVer !== DATA_VERSION) {
+      // 버전이 다를 때: payments만 DEFAULT로 리셋, 풋살·정산 데이터는 유지
+      const savedFutsal      = JSON.parse(localStorage.getItem('mc_futsal'))      || DEFAULT_FUTSAL;
+      const savedSettlements = JSON.parse(localStorage.getItem('mc_settlements')) || DEFAULT_SETTLEMENTS;
+      const savedInterests   = JSON.parse(localStorage.getItem('mc_interests'))   || DEFAULT_INTERESTS;
+      localStorage.setItem('mc_version', DATA_VERSION);
+      const result = { payments: DEFAULT_PAYMENTS, settlements: savedSettlements, interests: savedInterests, futsal: savedFutsal,
+                        interestMap: JSON.parse(localStorage.getItem('mc_interestMap')) || DEFAULT_INTEREST_MAP };
+      // 즉시 저장하여 다음 로드 시 일관성 유지
+      localStorage.setItem('mc_payments', JSON.stringify(DEFAULT_PAYMENTS));
+      return result;
+    }
+    return {
+      payments:    JSON.parse(localStorage.getItem('mc_payments'))    || DEFAULT_PAYMENTS,
+      settlements: JSON.parse(localStorage.getItem('mc_settlements')) || DEFAULT_SETTLEMENTS,
+      interests:   JSON.parse(localStorage.getItem('mc_interests'))   || DEFAULT_INTERESTS,
+      futsal:      JSON.parse(localStorage.getItem('mc_futsal'))      || DEFAULT_FUTSAL,
+      interestMap: JSON.parse(localStorage.getItem('mc_interestMap')) || DEFAULT_INTEREST_MAP,
+    };
+  } catch(e) {
+    return { payments: DEFAULT_PAYMENTS, settlements: DEFAULT_SETTLEMENTS, interests: DEFAULT_INTERESTS, futsal: DEFAULT_FUTSAL, interestMap: DEFAULT_INTEREST_MAP };
+  }
+}
+function save() {
+  localStorage.setItem('mc_payments',    JSON.stringify(DATA.payments));
+  localStorage.setItem('mc_settlements', JSON.stringify(DATA.settlements));
+  localStorage.setItem('mc_interests',   JSON.stringify(DATA.interests));
+  localStorage.setItem('mc_futsal',      JSON.stringify(DATA.futsal));
+  localStorage.setItem('mc_interestMap', JSON.stringify(DATA.interestMap));
+}
+
+let DATA = loadData();
+
+// ════════════════════════════════════
+// 유틸
+// ════════════════════════════════════
+const fmt  = n => Number(n).toLocaleString('ko-KR') + '원';
+const fmtN = n => Number(n).toLocaleString('ko-KR');
+const monthLabel = ym => { const [y,m]=ym.split('-'); return `${y.slice(2)}년 ${parseInt(m)}월`; };
+const sortedMonths = () => Object.keys(DATA.payments).sort();
+const getEntry = (ym,name) => DATA.payments[ym] && DATA.payments[ym][name];
+
+function addMonths(ym, n) {
+  const [y,m] = ym.split('-').map(Number);
+  const d = new Date(y, m-1+n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+
+function buildCoveredMap() {
+  const covered = {};
+  for (const ym of sortedMonths()) {
+    const row = DATA.payments[ym] || {};
+    for (const [member, e] of Object.entries(row)) {
+      if (e.type === 'prepay' || e.type === 'postpay') {
+        // amount=0(금액 미기재)이면 해당 월 1개월만 커버, 아니면 amount÷20000개월
+        const months = e.amount > 0 ? Math.floor(e.amount / 20000) : 1;
+        if (!covered[member]) covered[member] = {};
+        const startYm = e.coverFrom || ym;
+        for (let i = 0; i < months; i++) covered[member][addMonths(startYm, i)] = e.type;
+      }
+      if (e.type === 'proxy') {
+        if (!covered[member]) covered[member] = {};
+        covered[member][ym] = 'proxy';
+      }
+    }
+  }
+  return covered;
+}
+
+function isCounted(coveredMap, name, ym) {
+  if (getEntry(ym, name)) return true;
+  return !!(coveredMap[name] && coveredMap[name][ym]);
+}
+
+const calcTotalCollected  = () => { let t=0; for(const ym of Object.keys(DATA.payments)) for(const p of Object.values(DATA.payments[ym])) t+=p.amount; t+=Object.values(DATA.interestMap||{}).reduce((a,b)=>a+b,0); return t; };
+const calcTotalSettlement = () => DATA.settlements.reduce((s,x)=>s+x.amount,0);
+const calcBalance         = () => calcTotalCollected() + calcTotalSettlement();
+const memberTotal = name => { let t=0; for(const ym of Object.keys(DATA.payments)){ const e=DATA.payments[ym][name]; if(e) t+=e.amount; } return t; };
+
+// ════════════════════════════════════
+// 탭 전환
+// ════════════════════════════════════
+let _activeMain = 'dues';
+
+function showMain(id, btn) {
+  _activeMain = id;
+  document.querySelectorAll('.tab-section').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('nav.main-nav button').forEach(e=>e.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  render();
+}
+
+// ════════════════════════════════════
+// 렌더 전체
+// ════════════════════════════════════
+function render() {
+  renderSummary();
+  renderMemberGrid();
+  renderYearTabs();
+  renderPayTable();
+  renderSettlement();
+  renderFutsal();
+}
+
+// ── 현황 요약 카드
+function renderSummary() {
+  // 회비 납부액 (payments + 이자)
+  const duesTotal     = calcTotalCollected();
+  // 추가 수입 (정산 중 양수 항목)
+  const extraIncome   = DATA.settlements.filter(s=>s.amount>0).reduce((a,s)=>a+s.amount, 0);
+  // 지출 (정산 중 음수 항목, 절대값)
+  const settleExpense = DATA.settlements.filter(s=>s.amount<0).reduce((a,s)=>a+Math.abs(s.amount), 0);
+  // 현재금액 = 회비납부액 + 추가수입 - 지출
+  const balance       = duesTotal + extraIncome - settleExpense;
+
+  // 운영기간: 첫 달부터 오늘까지 실제 개월 수
+  let months = 0;
+  const allMonths = sortedMonths();
+  if (allMonths.length > 0) {
+    const firstYm = allMonths[0];
+    const now = new Date();
+    const nowYm = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    const [fy,fm] = firstYm.split('-').map(Number);
+    const [ny,nm] = nowYm.split('-').map(Number);
+    months = (ny - fy) * 12 + (nm - fm) + 1;
+  }
+
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="summary-card sc-dues">
+      <div class="label">회비 납부액</div>
+      <div class="value">${fmtN(duesTotal)}<span style="font-size:.62rem">원</span></div>
+    </div>
+    <div class="summary-card sc-extra">
+      <div class="label">추가 수입</div>
+      <div class="value">${fmtN(extraIncome)}<span style="font-size:.62rem">원</span></div>
+    </div>
+    <div class="summary-card sc-settle">
+      <div class="label">지출</div>
+      <div class="value">${fmtN(settleExpense)}<span style="font-size:.62rem">원</span></div>
+    </div>
+    <div class="summary-card sc-balance">
+      <div class="label" style="font-weight:700;color:#b7770d">현재금액</div>
+      <div class="value">${fmtN(balance)}<span style="font-size:.62rem">원</span></div>
+      <div style="font-size:.65rem;color:var(--text-muted);margin-top:3px">회비+수입−지출</div>
+    </div>
+    <div class="summary-card sc-period">
+      <div class="label">운영 기간</div>
+      <div class="value">${months}<span style="font-size:.62rem">개월</span></div>
+    </div>
+  `;
+}
+
+// ── 멤버 카드
+function renderMemberGrid() {
+  const covered = buildCoveredMap();
+  const now = new Date();
+  const thisYm = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+
+  // 기준 날짜 레이블 (매달 1일 기준 실시간)
+  const dateEl = document.getElementById('memberGridDate');
+  if (dateEl) {
+    const y2 = String(now.getFullYear()).slice(2);
+    const m2 = now.getMonth() + 1;
+    dateEl.textContent = `${y2}년 ${m2}월 기준`;
+  }
+
+  document.getElementById('memberGrid').innerHTML = MEMBERS.map(name => {
+    const all = sortedMonths().filter(ym => ym <= thisYm);
+    const paidCount   = all.filter(ym => isCounted(covered, name, ym)).length;
+    const unpaidMonths = all.filter(ym => !isCounted(covered, name, ym));
+    const unpaidCount = unpaidMonths.length;
+    const unpaidAmt   = unpaidCount * 20000;   // 미납 개월 × 20,000원
+    const amount = memberTotal(name);
+    const proxyCount = all.filter(ym => { const e=DATA.payments[ym]&&DATA.payments[ym][name]; return e&&e.type==='proxy'; }).length;
+    return `
+      <div class="member-card${unpaidCount>0?' has-unpaid':''}">
+        ${avatarHtml(name,'big')}
+        <div class="member-name" style="text-align:center;cursor:pointer" onclick="openMemberModal('${name}')">${name}</div>
+        <div class="member-total" style="text-align:center">누적 ${fmtN(amount)}원</div>
+        <div class="member-stat" style="justify-content:center">
+          <span class="badge badge-paid">납부 ${paidCount}</span>
+          ${unpaidCount>0?`<span class="badge badge-unpaid">미납 ${unpaidCount}개월</span>`:''}
+          ${proxyCount>0?`<span class="badge badge-proxy">대납 ${proxyCount}</span>`:''}
+        </div>
+        ${unpaidCount>0?`<div style="margin-top:6px;font-size:.72rem;font-weight:700;color:var(--unpaid);text-align:center">미납금 ${fmtN(unpaidAmt)}원</div>`:''}
+      </div>`;
+  }).join('');
+}
+
+// ── 연도 탭
+let _selectedYear = null;
+function getAvailableYears() { return [...new Set(sortedMonths().map(ym=>ym.split('-')[0]))].sort(); }
+function setYear(y) { _selectedYear=y; renderYearTabs(); renderPayTable(); }
+function renderYearTabs() {
+  const years = getAvailableYears();
+  if (_selectedYear===null && years.length>0) _selectedYear = years[years.length-1];
+  const el = document.getElementById('yearTabs');
+  if (!el) return;
+  el.innerHTML = years.map(y=>`<button class="year-tab${_selectedYear===y?' active':''}" onclick="setYear('${y}')">${y}년</button>`).join('');
+}
+
+// ── 납부표
+function renderPayTable() {
+  const covered = buildCoveredMap();
+  let months;
+  if (_selectedYear) {
+    months = Array.from({length:12}, (_,i)=>`${_selectedYear}-${String(i+1).padStart(2,'0')}`);
+  } else {
+    months = sortedMonths();
+  }
+  // 현재월 (매월 1일 기준 실시간)
+  const _now = new Date();
+  const _curYm = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}`;
+
+  const thead = `<thead><tr><th>월</th>${MEMBERS.map(m=>`<th>${m}</th>`).join('')}<th style="color:#8e44ad">이자</th><th>합계</th></tr></thead>`;
+  const rows = months.map(ym => {
+    const row = DATA.payments[ym]||{};
+    const interestAmt = DATA.interestMap[ym] || 0;
+    const monthTotal = Object.values(row).reduce((a,b)=>a+b.amount,0) + interestAmt;
+    const isCurMonth = ym === _curYm;
+    const cells = MEMBERS.map(m => {
+      const e = row[m];
+      const op = `openCellPopup('${ym}','${m}',event)`;
+      if (e) {
+        // 몰아내기
+        if (e.type==='proxy')
+          return `<td class="cell-proxy" onclick="${op}" title="${e.payer||''}이 대납">${e.payer?`대(${e.payer.slice(-1)})` :'대납'}</td>`;
+        // 선납
+        if (e.type==='prepay')
+          return `<td class="cell-prepay" onclick="${op}" title="선납&#10;납부월: ${e.paidAt||ym}${e.coverFrom?'&#10;커버시작: '+e.coverFrom:''}">선납</td>`;
+        // 후납
+        if (e.type==='postpay')
+          return `<td class="cell-prepay" onclick="${op}" title="후납&#10;납부월: ${e.paidAt||ym}${e.coverFrom?'&#10;커버시작: '+e.coverFrom:''}">후납</td>`;
+        // 정상납부 20,000 vs 일괄납부(다른 금액)
+        if (e.amount === 20000)
+          return `<td class="cell-paid" onclick="${op}">20,000</td>`;
+        return `<td class="cell-bulk" onclick="${op}" title="일괄 ${fmtN(e.amount)}원">${fmtN(e.amount)}</td>`;
+      }
+      // 선납/후납 커버
+      if (covered[m]&&covered[m][ym]) {
+        const ct  = covered[m][ym];
+        const lbl = ct==='proxy'?'대납✓': ct==='postpay'?'후납✓':'선납✓';
+        const cls = ct==='proxy'?'cell-proxy':'cell-covered';
+        return `<td class="${cls}" onclick="${op}">${lbl}</td>`;
+      }
+      // 미납
+      return `<td class="cell-unpaid" onclick="${op}">-</td>`;
+    }).join('');
+    // 이자 셀: 클릭 시 편집 팝업
+    const interestCell = interestAmt > 0
+      ? `<td style="color:#8e44ad;font-weight:700;cursor:pointer" onclick="openInterestPopup('${ym}',event)">${fmtN(interestAmt)}</td>`
+      : `<td style="color:#c8c8c8;cursor:pointer" onclick="openInterestPopup('${ym}',event)">-</td>`;
+    return `<tr${isCurMonth?' class="current-month"':''}><td class="col-month">${monthLabel(ym)}</td>${cells}${interestCell}<td style="font-weight:700">${fmtN(monthTotal)}</td></tr>`;
+  }).join('');
+  const totals = MEMBERS.map(m=>months.reduce((t,ym)=>{ const e=DATA.payments[ym]&&DATA.payments[ym][m]; return t+(e?e.amount:0); },0));
+  const interestTotal = months.reduce((t,ym)=>t+(DATA.interestMap[ym]||0), 0);
+  const grand  = totals.reduce((a,b)=>a+b,0) + interestTotal;
+  const totalRow = `<tr style="background:#f0f4f8;font-weight:700"><td class="col-month">합계</td>${totals.map(t=>`<td>${fmtN(t)}</td>`).join('')}<td style="color:#8e44ad">${interestTotal>0?fmtN(interestTotal):'-'}</td><td>${fmtN(grand)}</td></tr>`;
+  document.getElementById('payTable').innerHTML = thead+`<tbody>${rows}${totalRow}</tbody>`;
+}
+
+// ── 정산
+let _settleExpanded = false;
+
+function renderSettlement() {
+  const PREVIEW = 10;
+  // 원본 인덱스를 유지한 채 날짜 내림차순 정렬
+  const indexed = DATA.settlements.map((s,i)=>({s,i}))
+                    .sort((a,b)=>(b.s.date||b.s.month||'').localeCompare(a.s.date||a.s.month||''));
+
+  if (indexed.length === 0) {
+    document.getElementById('settlementList').innerHTML = '<div class="empty-state">정산 내역이 없습니다</div>';
+    return;
+  }
+
+  const visible   = _settleExpanded ? indexed : indexed.slice(0, PREVIEW);
+  const remaining = indexed.length - PREVIEW;
+
+  const itemsHtml = visible.map(({s,i}) => {
+    const isExpense = s.amount < 0;
+    const dateStr = s.date ? (() => {
+      const [y,m,d] = s.date.split('-');
+      return `${String(y).slice(2)}년 ${parseInt(m)}월 ${parseInt(d)}일`;
+    })() : monthLabel(s.month||'');
+    return `
+      <div class="s-item">
+        <div class="s-left">
+          <span class="s-month">${dateStr}</span>
+          <span class="s-name">${s.name}</span>
+        </div>
+        <div class="s-right">
+          <span class="s-amount ${isExpense?'minus':'plus'}">${isExpense?'−':'+'}${fmtN(Math.abs(s.amount))}원</span>
+          <button class="btn btn-warning btn-sm" onclick="editSettlement(${i})">수정</button>
+          <button class="btn btn-danger btn-sm"  onclick="removeSettlement(${i})">삭제</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  // 더 보기 / 접기 버튼
+  let moreHtml = '';
+  if (!_settleExpanded && indexed.length > PREVIEW) {
+    moreHtml = `<button class="s-more-btn" onclick="_settleExpanded=true;renderSettlement()">▼ 더 보기 (${remaining}건 더)</button>`;
+  } else if (_settleExpanded && indexed.length > PREVIEW) {
+    moreHtml = `<button class="s-more-btn" onclick="_settleExpanded=false;renderSettlement()">▲ 접기</button>`;
+  }
+
+  document.getElementById('settlementList').innerHTML = itemsHtml + moreHtml;
+}
+
+// ════════════════════════════════════
+// 풋살 — 통계 계산
+// ════════════════════════════════════
+
+// days: 특정 경기일 배열 (없으면 전체)
+function calcFutsalStats(days) {
+  const src = days || DATA.futsal;
+  const stats = {};
+  const ensure = m => { if(!stats[m]) stats[m]={win:0,lose:0,draw:0,played:0,goals:0}; };
+  MEMBERS.forEach(ensure);
+  for (const day of src) {
+    for (const g of day.games) {
+      const result = g.scoreA > g.scoreB ? 'A' : g.scoreB > g.scoreA ? 'B' : 'draw';
+      for (const m of g.teamA) {
+        ensure(m);
+        if(result==='A') stats[m].win++; else if(result==='B') stats[m].lose++; else stats[m].draw++;
+        stats[m].played++;
+      }
+      for (const m of g.teamB) {
+        ensure(m);
+        if(result==='B') stats[m].win++; else if(result==='A') stats[m].lose++; else stats[m].draw++;
+        stats[m].played++;
+      }
+      if (g.goalA) for(const [gm,cnt] of Object.entries(g.goalA)) { ensure(gm); stats[gm].goals+=cnt; }
+      if (g.goalB) for(const [gm,cnt] of Object.entries(g.goalB)) { ensure(gm); stats[gm].goals+=cnt; }
+    }
+  }
+  return stats;
+}
+
+// 일별 MVP 계산: 승리 1위 → 동점이면 골 1위
+function calcDayMvp(day) {
+  const s = calcFutsalStats([day]);
+  const players = Object.entries(s).filter(([,v])=>v.played>0);
+  if (!players.length) return null;
+  players.sort((a,b)=> b[1].win!==a[1].win ? b[1].win-a[1].win : b[1].goals-a[1].goals);
+  return { name: players[0][0], wins: players[0][1].win, goals: players[0][1].goals };
+}
+
+// ════════════════════════════════════
+// 풋살 서브탭 전환
+// ════════════════════════════════════
+let _fsActiveSub = 'days';
+let _fsSelectedYear = null;
+
+function showFsSub(sub, btn) {
+  _fsActiveSub = sub;
+  document.getElementById('fs-section-days').style.display  = sub==='days'  ? '' : 'none';
+  document.getElementById('fs-section-stats').style.display = sub==='stats' ? '' : 'none';
+  document.querySelectorAll('.fs-sub-nav button').forEach(b=>b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (sub==='stats') renderFsStats();
+}
+
+// ── 순위표 공통 렌더 ──────────────────────────────────
+function renderFsRankTable(stats) {
+  const tbl = document.getElementById('futsalRankTable');
+  if (!tbl) return;
+  const active = Object.entries(stats).filter(([,s])=>s.played>0);
+  if (!active.length) {
+    tbl.innerHTML=`<tbody><tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-muted)">경기 기록이 없습니다</td></tr></tbody>`;
+    return;
+  }
+  active.sort(([,a],[,b])=> b.win!==a.win ? b.win-a.win : b.goals!==a.goals ? b.goals-a.goals : 0);
+  const medals=['🥇','🥈','🥉'];
+  let prevWin=-1, rank=0;
+  const rows = active.map(([m,s],i)=>{
+    if(s.win!==prevWin){rank=i+1;prevWin=s.win;}
+    const winRate = s.played>0 ? Math.round(s.win/s.played*100) : 0;
+    return `<tr class="${rank===1?'rank-top':''}">
+      <td>${rank<=3?medals[rank-1]:rank}</td>
+      <td style="font-weight:700;text-align:left">${avatarHtml(m,'small')}${m}</td>
+      <td class="rank-win">${s.win}</td>
+      <td class="rank-lose">${s.lose}</td>
+      <td class="rank-draw">${s.draw}</td>
+      <td style="color:var(--text-muted)">${s.played}</td>
+      <td style="color:#8e44ad;font-weight:700">${winRate}%</td>
+      <td style="color:#e67e22;font-weight:700">${s.goals}</td>
+    </tr>`;
+  }).join('');
+  tbl.innerHTML=`<thead><tr><th>순위</th><th style="text-align:left">이름</th><th><span class="rank-win">승</span></th><th><span class="rank-lose">패</span></th><th>무</th><th>참여</th><th>승률</th><th>⚽골</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+// ── 연도별 통계 탭 ────────────────────────────────────
+function renderFsStats() {
+  const years = [...new Set(DATA.futsal.map(d=>d.date.slice(0,4)))].sort().reverse();
+  if (!years.length) {
+    document.getElementById('fsYearTabs').innerHTML='';
+    document.getElementById('futsalRankTable').innerHTML=`<tbody><tr><td style="text-align:center;padding:28px;color:var(--text-muted)">경기 기록이 없습니다</td></tr></tbody>`;
+    return;
+  }
+  const validYears = years;
+  if (!_fsSelectedYear || (!validYears.includes(_fsSelectedYear) && _fsSelectedYear !== 'all')) _fsSelectedYear = validYears[0];
+  document.getElementById('fsYearTabs').innerHTML =
+    validYears.map(y=>
+      `<button class="year-tab${_fsSelectedYear===y?' active':''}" onclick="_fsSelectedYear='${y}';renderFsStats()">${y}년</button>`
+    ).join('') +
+    `<button class="year-tab${_fsSelectedYear==='all'?' active':''}" onclick="_fsSelectedYear='all';renderFsStats()">통산</button>`;
+
+  const targetDays = _fsSelectedYear === 'all' ? DATA.futsal : DATA.futsal.filter(d=>d.date.startsWith(_fsSelectedYear));
+  renderFsRankTable(calcFutsalStats(targetDays));
+}
+
+// ── 날짜별 현황표 정렬 상태 ───────────────────────────
+const _daySortState = {}; // dayId → { col, dir }
+
+function sortDayTable(dayId, col) {
+  const cur = _daySortState[dayId] || { col: 'pts', dir: -1 };
+  if (cur.col === col) {
+    // 같은 열 재클릭: 방향 토글
+    _daySortState[dayId] = { col, dir: cur.dir === -1 ? 1 : -1 };
+  } else {
+    // 다른 열: 해당 열 내림차순으로 시작
+    _daySortState[dayId] = { col, dir: -1 };
+  }
+  renderFsDays();
+}
+
+// ── 날짜별 기록 탭 ────────────────────────────────────
+function renderFsDays() {
+  const el = document.getElementById('futsalGameList');
+  if (!el) return;
+  if (!DATA.futsal.length) { el.innerHTML='<div class="empty-state">경기 기록이 없습니다<br><small style="font-size:.8rem">+ 경기 추가로 시작하세요</small></div>'; return; }
+
+  const sorted = [...DATA.futsal].sort((a,b)=>b.date.localeCompare(a.date));
+  let prevYear = null;
+  el.innerHTML = sorted.map(day => {
+    const d = new Date(day.date+'T00:00:00');
+    const curYear = d.getFullYear();
+    // 연도가 바뀔 때 구분 헤더 삽입
+    let yearDivider = '';
+    if (curYear !== prevYear) {
+      const yearGames = DATA.futsal.filter(x=>x.date.startsWith(curYear)).reduce((t,x)=>t+x.games.length,0);
+      const yearDayCount = DATA.futsal.filter(x=>x.date.startsWith(curYear)).length;
+      yearDivider = `<div class="fs-year-divider">
+        <span class="fyd-year">${curYear}년</span>
+        <span class="fyd-stat">${yearDayCount}일 · ${yearGames}게임</span>
+      </div>`;
+      prevYear = curYear;
+    }
+    const dateLabel = `${curYear}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${['일','월','화','수','목','금','토'][d.getDay()]})`;
+    const totalGames = day.games.length;
+
+    // 일별 결산 칩
+    const dayStats = calcFutsalStats([day]);
+    const mvp = calcDayMvp(day);
+    const topGoaler = Object.entries(
+      day.games.reduce((acc,g)=>{
+        for(const[m,c] of Object.entries(g.goalA||{})) acc[m]=(acc[m]||0)+c;
+        for(const[m,c] of Object.entries(g.goalB||{})) acc[m]=(acc[m]||0)+c;
+        return acc;
+      },{})
+    ).sort((a,b)=>b[1]-a[1])[0];
+    const topWinner = Object.entries(dayStats)
+      .filter(([,s])=>s.played>0).sort(([,a],[,b])=>b.win-a.win)[0];
+
+    // 일별 개인 승/패/골 현황 (승수 순 정렬)
+    const dayGoalsMap = day.games.reduce((acc,g)=>{
+      for(const[m,c] of Object.entries(g.goalA||{})) acc[m]=(acc[m]||0)+c;
+      for(const[m,c] of Object.entries(g.goalB||{})) acc[m]=(acc[m]||0)+c;
+      return acc;
+    },{});
+    // 정렬 상태: _daySortState[dayId] = {col:'win'|'lose'|'draw'|'goals'|'pts', dir:1|-1}
+    const sortState = _daySortState[day.id] || { col: 'pts', dir: -1 };
+
+    // 포인트 공식: 승*3 + 패*(-1) + 골*0.5
+    const calcPts = (s, goals) => s.win * 3 + s.lose * (-1) + goals * 0.5;
+
+    const colMap = { win: ([,s],g)=>s.win, lose: ([,s],g)=>s.lose, draw: ([,s],g)=>s.draw, goals: ([,s],g)=>g, pts: ([,s],g)=>calcPts(s,g) };
+
+    const playerEntries = Object.entries(dayStats)
+      .filter(([,s])=>s.played>0)
+      .map(([name,s]) => ({ name, s, goals: dayGoalsMap[name]||0, pts: calcPts(s, dayGoalsMap[name]||0) }));
+
+    playerEntries.sort((a,b) => {
+      const valA = colMap[sortState.col]([a.name,a.s], a.goals);
+      const valB = colMap[sortState.col]([b.name,b.s], b.goals);
+      return valB !== valA ? (valB - valA) * sortState.dir * -1 : 0;
+      // dir: -1 = desc(높은순), 1 = asc(낮은순)
+    });
+    // 실제로 dir=-1이 내림차순(기본)이 되도록: sort 방향 처리
+    playerEntries.sort((a,b) => {
+      const va = colMap[sortState.col]([a.name,a.s], a.goals);
+      const vb = colMap[sortState.col]([b.name,b.s], b.goals);
+      if (va === vb) return 0;
+      return sortState.dir === -1 ? vb - va : va - vb;
+    });
+
+    const playerRows = playerEntries.map(({ name, s, goals, pts }) => {
+      const isMvp = mvp && mvp.name===name;
+      const ptsStr = pts % 1 === 0 ? String(pts) : pts.toFixed(1);
+      const ptsCls = pts > 0 ? 'pos' : pts < 0 ? 'neg' : '';
+      return `<tr${isMvp?' class="fs-mvp-row"':''}>
+        <td>${avatarHtml(name,'small')}${isMvp?'🏆 ':''}${name}</td>
+        <td class="fw">${s.win}</td>
+        <td class="fl">${s.lose}</td>
+        <td class="fd">${s.draw}</td>
+        <td class="fg">${goals}</td>
+        <td class="fp ${ptsCls}">${ptsStr}</td>
+      </tr>`;
+    }).join('');
+
+    // 정렬 헤더 빌더
+    const cols = [
+      { key:'win',  label:'승' },
+      { key:'lose', label:'패' },
+      { key:'draw', label:'무' },
+      { key:'goals',label:'골' },
+      { key:'pts',  label:'포인트' },
+    ];
+    const thCols = cols.map(c => {
+      const isActive = sortState.col === c.key;
+      const cls = `sortable${isActive ? (sortState.dir===-1?' sort-desc':' sort-asc') : ''}`;
+      return `<th class="${cls}" onclick="sortDayTable('${day.id}','${c.key}')">${c.label}</th>`;
+    }).join('');
+
+    const summaryHtml = `
+      <div class="fs-day-summary">
+        ${mvp ? `<span class="fds-chip mvp">🏆 MVP ${mvp.name}</span>` : ''}
+        ${topGoaler&&topGoaler[1]>0 ? `<span class="fds-chip goal">⚽ 최다골 ${topGoaler[0]} ${topGoaler[1]}골</span>` : ''}
+        ${topWinner ? `<span class="fds-chip top-win">👑 최다승 ${topWinner[0]} ${topWinner[1].win}승</span>` : ''}
+        <span style="margin-left:auto;font-size:.72rem;color:var(--text-muted)">${totalGames}게임</span>
+      </div>
+      <div class="fs-day-player-table">
+        <table>
+          <thead><tr><th>이름</th>${thCols}</tr></thead>
+          <tbody>${playerRows}</tbody>
+        </table>
+        <div class="fpt-formula">포인트 = 승×3 &nbsp;+&nbsp; 패×(−1) &nbsp;+&nbsp; 골×0.5</div>
+      </div>`;
+
+    // 경기 카드들
+    const gameCards = day.games.map((g,gi) => {
+      const result = g.scoreA > g.scoreB ? 'A' : g.scoreB > g.scoreA ? 'B' : 'draw';
+      const aWin=result==='A', bWin=result==='B', isDraw=result==='draw';
+      const badge = isDraw
+        ? '<span class="fs-result-badge draw">무</span>'
+        : `<span class="fs-result-badge win">${aWin?'A':'B'}팀 승</span>`;
+      const goalAHtml = g.goalA&&Object.keys(g.goalA).length
+        ? `<div class="fs-scorers">${Object.entries(g.goalA).map(([m,c])=>`<span>⚽${m}${c>1?` ×${c}`:''}</span>`).join('')}</div>` : '';
+      const goalBHtml = g.goalB&&Object.keys(g.goalB).length
+        ? `<div class="fs-scorers">${Object.entries(g.goalB).map(([m,c])=>`<span>⚽${m}${c>1?` ×${c}`:''}</span>`).join('')}</div>` : '';
+      // 팀원 chip (사진+이름)
+      const memberChips = members => members.map(m => {
+        const src = getPhoto(m);
+        const av = src
+          ? `<img src="${src}" alt="${m}">`
+          : `<div class="fs-chip-ph">${m.slice(0,1)}</div>`;
+        return `<div class="fs-member-chip">${av}<span class="fs-chip-name">${m}</span></div>`;
+      }).join('');
+
+      return `
+        <div class="fs-game">
+          <div class="fs-game-inner">
+            <div class="fs-team ta ${aWin?'winner':bWin?'loser':''}">
+              <div class="fs-team-label a">팀 A${aWin?' 🏆':''}</div>
+              <div class="fs-members">${memberChips(g.teamA)}</div>
+              ${goalAHtml}
+            </div>
+            <div class="fs-vs">
+              <span class="fs-game-num">${gi+1}게임</span>
+              <span class="fs-score">${g.scoreA??0}<span style="font-size:.7rem;color:var(--text-muted)"> : </span>${g.scoreB??0}</span>
+              ${badge}
+              <div class="fs-game-btns">
+                <button class="btn btn-sm fs-edit-btn" onclick="editGame('${day.id}',${gi})">수정</button>
+                <button class="btn btn-danger btn-sm fs-del-btn" onclick="deleteGame('${day.id}',${gi})">삭제</button>
+              </div>
+            </div>
+            <div class="fs-team tb ${bWin?'winner':aWin?'loser':''}">
+              <div class="fs-team-label b">팀 B${bWin?' 🏆':''}</div>
+              <div class="fs-members">${memberChips(g.teamB)}</div>
+              ${goalBHtml}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    return yearDivider + `
+      <div class="fs-day">
+        <div class="fs-day-head">
+          <span class="fd-date">📅 ${dateLabel}</span>
+          <span class="fd-right">
+            <button class="btn btn-primary btn-sm" style="font-size:.7rem;padding:3px 9px" onclick="openGameModal('${day.id}')">+ 게임 추가</button>
+            <button class="btn btn-danger btn-sm"  style="font-size:.7rem;padding:3px 9px" onclick="deleteDay('${day.id}')">삭제</button>
+          </span>
+        </div>
+        ${summaryHtml}
+        ${gameCards}
+      </div>`;
+  }).join('');
+}
+
+// ── 연간/통산 기록 탭 네비 동적 렌더 ─────────────────
+let _fyrActiveTab = String(new Date().getFullYear()); // 초기값: 현재 연도
+
+function renderFyrTabNav() {
+  const nav = document.getElementById('fyrTabNav');
+  if (!nav) return;
+  const years = [...new Set(DATA.futsal.map(d=>d.date.slice(0,4)))].sort().reverse();
+  const curYear = String(new Date().getFullYear());
+
+  // 유효하지 않은 탭값이면 현재 연도로 초기화
+  const validKeys = [...years, curYear, 'all'];
+  if (!validKeys.includes(_fyrActiveTab)) _fyrActiveTab = curYear;
+
+  let tabs = [];
+  // 현재 연도 탭 (항상 첫째)
+  tabs.push({ key: curYear, label: `🏅 ${curYear}년` });
+  // 이전 연도들
+  years.filter(y => y !== curYear).forEach(y => {
+    tabs.push({ key: y, label: `📅 ${y}년` });
+  });
+  // 통산
+  tabs.push({ key: 'all', label: '📊 통산' });
+
+  nav.innerHTML = tabs.map((t, i) =>
+    `<button class="${_fyrActiveTab===t.key?'active':''}" onclick="showFyrTab('${t.key}',this)">${t.label}</button>`
+  ).join('');
+}
+
+function showFyrTab(tab, btn) {
+  _fyrActiveTab = tab;
+  document.getElementById('fsYearRecord').style.display = tab !== 'all' ? '' : 'none';
+  document.getElementById('fsAllRecord').style.display  = tab === 'all' ? '' : 'none';
+  document.querySelectorAll('.fyr-tab-nav button').forEach(b=>b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (tab === 'all') renderFsAllRecord();
+  else renderFsYearRecord();
+}
+
+// ── 기록 카드 공용 빌더 ───────────────────────────────
+function buildFyrHtml(days, headTitle, headBadge) {
+  const stats     = calcFutsalStats(days);
+  const totalDays = days.length;
+  const totalGames= days.reduce((t,d)=>t+d.games.length, 0);
+  const entries   = Object.entries(stats).filter(([,s])=>s.played>0);
+
+  // MVP 횟수 계산
+  const mvpCount = {};
+  for (const day of days) {
+    const m = calcDayMvp(day);
+    if (m) mvpCount[m.name] = (mvpCount[m.name]||0)+1;
+  }
+
+  // 동률 포함 상위 선출 헬퍼
+  function topTied(arr, valFn) {
+    if (!arr.length) return [];
+    const sorted = [...arr].sort((a,b)=>valFn(b)-valFn(a));
+    const best = valFn(sorted[0]);
+    if (best <= 0) return [];
+    return sorted.filter(x=>valFn(x)===best);
+  }
+
+  const topWinners = topTied(entries, ([,s])=>s.win);
+  const topRaters  = topTied(entries.filter(([,s])=>s.played>=3), ([,s])=>Math.round(s.win/s.played*100));
+  const topScorers = topTied(entries, ([,s])=>s.goals);
+  const topPlayed  = topTied(entries, ([,s])=>s.played);
+  const topMvps    = topTied(Object.entries(mvpCount), ([,c])=>c);
+
+  // 선두 아바타 (1명이면 사진, 복수면 플레이스홀더 그대로)
+  function leaderAvatar(arr) {
+    if (!arr.length) return '';
+    const name = arr[0][0];
+    const src = getPhoto(name);
+    if (arr.length === 1 && src)
+      return `<img class="fyr-avatar" src="${src}" alt="${name}">`;
+    if (arr.length === 1)
+      return `<div class="fyr-avatar-ph">${name.slice(0,1)}</div>`;
+    // 동률: 최대 3명까지 나란히 표시
+    return `<div style="display:flex;justify-content:center;gap:4px;margin-bottom:8px">${
+      arr.slice(0,3).map(([n])=>{
+        const s2=getPhoto(n);
+        return s2
+          ? `<img style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid var(--border);display:block" src="${s2}" alt="${n}">`
+          : `<div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#dce8f5,#c8d8ec);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.95rem">${n.slice(0,1)}</div>`;
+      }).join('')
+    }</div>`;
+  }
+
+  function valRow(arr, valFn, unit='') {
+    if (!arr.length) return '<span style="color:rgba(255,255,255,.5)">-</span>';
+    const val = valFn(arr[0]);
+    const ns  = arr.map(([n])=>n).join(', ');
+    return `<span class="fyr-name">${ns}</span><span class="fyr-num">(${val}${unit})</span>`;
+  }
+  function tieNote(arr) {
+    return arr.length>1 ? `<div class="fyr-tie">동률 ${arr.length}명</div>` : '';
+  }
+
+  const rateVal  = topRaters.length ? Math.round(topRaters[0][1].win/topRaters[0][1].played*100) : 0;
+  const rateHtml = topRaters.length
+    ? `<span class="fyr-name">${topRaters.map(([n])=>n).join(', ')}</span><span class="fyr-num">(${rateVal}%)</span>`
+    : '<span style="color:rgba(255,255,255,.5)">-</span>';
+  const mvpHtml = topMvps.length
+    ? `<span class="fyr-name">${topMvps.map(([n])=>n).join(', ')}</span><span class="fyr-num">(${topMvps[0][1]}회)</span>`
+    : '<span style="color:rgba(255,255,255,.5)">-</span>';
+
+  return `
+    <div class="fs-year-record">
+      <div class="fs-year-record-head">
+        <span class="fyr-title">${headTitle}</span>
+        <span class="fyr-year">${headBadge}</span>
+      </div>
+      <div class="fyr-grid">
+        <div class="fyr-item">
+          ${leaderAvatar(topWinners)}
+          <div class="fyr-label">🏆 최다 승</div>
+          <div class="fyr-val">${valRow(topWinners, ([,s])=>s.win, '승')}</div>
+          ${tieNote(topWinners)}
+        </div>
+        <div class="fyr-item">
+          ${leaderAvatar(topRaters)}
+          <div class="fyr-label">📈 최고 승률</div>
+          <div class="fyr-val">${rateHtml}</div>
+          ${tieNote(topRaters)}
+        </div>
+        <div class="fyr-item">
+          ${leaderAvatar(topScorers)}
+          <div class="fyr-label">⚽ 최다 골</div>
+          <div class="fyr-val">${valRow(topScorers, ([,s])=>s.goals, '골')}</div>
+          ${tieNote(topScorers)}
+        </div>
+        <div class="fyr-item">
+          ${leaderAvatar(topPlayed)}
+          <div class="fyr-label">🎮 최다 게임</div>
+          <div class="fyr-val">${valRow(topPlayed, ([,s])=>s.played, '게임')}</div>
+          ${tieNote(topPlayed)}
+        </div>
+        <div class="fyr-item">
+          ${leaderAvatar(topMvps)}
+          <div class="fyr-label">🌟 최다 MVP</div>
+          <div class="fyr-val">${mvpHtml}</div>
+          ${tieNote(topMvps)}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── 연간 기록 렌더 ────────────────────────────────────
+function renderFsYearRecord() {
+  const el = document.getElementById('fsYearRecord');
+  if (!el) return;
+  // _fyrActiveTab은 항상 연도 문자열 ('2026', '2027' 등), 'all'은 이 함수에 오지 않음
+  const targetYear = (_fyrActiveTab !== 'all') ? _fyrActiveTab : String(new Date().getFullYear());
+  const yearDays   = DATA.futsal.filter(d => d.date.startsWith(targetYear));
+  if (!yearDays.length) {
+    el.innerHTML = `<div class="fs-year-record">
+      <div class="fs-year-record-head">
+        <span class="fyr-title">🏅 ${targetYear}년 기록</span>
+        <span class="fyr-year">아직 기록 없음</span>
+      </div>
+      <div style="padding:22px;text-align:center;color:var(--text-muted);font-size:.85rem">아직 ${targetYear}년 기록이 없습니다</div>
+    </div>`;
+    return;
+  }
+  const totalDays  = yearDays.length;
+  const totalGames = yearDays.reduce((t,d)=>t+d.games.length,0);
+  el.innerHTML = buildFyrHtml(yearDays, `🏅 ${targetYear}년 기록`, `${totalDays}일 · ${totalGames}게임`);
+}
+
+// ── 통산 기록 렌더 ────────────────────────────────────
+function renderFsAllRecord() {
+  const el = document.getElementById('fsAllRecord');
+  if (!el) return;
+  if (!DATA.futsal.length) {
+    el.innerHTML = `<div class="fs-year-record">
+      <div class="fs-year-record-head">
+        <span class="fyr-title">📊 통산 기록</span>
+        <span class="fyr-year">전체 기간</span>
+      </div>
+      <div style="padding:22px;text-align:center;color:rgba(255,255,255,.6);font-size:.85rem">아직 기록이 없습니다</div>
+    </div>`;
+    return;
+  }
+  const allDays  = DATA.futsal.length;
+  const allGames = DATA.futsal.reduce((t,d)=>t+d.games.length,0);
+  el.innerHTML = buildFyrHtml(DATA.futsal, '📊 통산 기록', `${allDays}일 · ${allGames}게임`);
+}
+
+// ── 전체 렌더 진입점 ──────────────────────────────────
+function renderFutsal() {
+  renderFyrTabNav();
+  if (_fyrActiveTab === 'all') renderFsAllRecord();
+  else renderFsYearRecord();
+  renderFsDays();
+  if (_fsActiveSub === 'stats') renderFsStats();
+}
+
+// ════════════════════════════════════
+// 프로필 사진 관리
+// ════════════════════════════════════
+let _photoTarget = null;   // 현재 편집 중인 멤버 이름
+let _photoPending = null;  // 선택됐지만 아직 저장 전인 base64 (null이면 변경 없음)
+
+function getPhotos() {
+  try { return JSON.parse(localStorage.getItem('mc_photos')) || {}; } catch(e) { return {}; }
+}
+function savePhotos(obj) {
+  localStorage.setItem('mc_photos', JSON.stringify(obj));
+}
+function getPhoto(name) {
+  return getPhotos()[name] || null;
+}
+
+// 프로필 아바타 HTML 반환 (멤버 카드용 big, 풋살 테이블용 small)
+function avatarHtml(name, size='big') {
+  const src = getPhoto(name);
+  if (size === 'big') {
+    return src
+      ? `<img class="member-avatar" src="${src}" alt="${name}" onclick="openPhotoModal('${name}')" title="사진 변경">`
+      : `<div class="member-avatar-placeholder" onclick="openPhotoModal('${name}')" title="사진 추가">👤</div>`;
+  } else {
+    return src
+      ? `<img class="fs-player-avatar" src="${src}" alt="${name}">`
+      : `<span class="fs-player-avatar-placeholder">${name.slice(0,1)}</span>`;
+  }
+}
+
+function openPhotoModal(name) {
+  _photoTarget = name;
+  _photoPending = null;
+  document.getElementById('photoModalName').textContent = name;
+  const src = getPhoto(name);
+  const img = document.getElementById('photoPreviewImg');
+  const ph  = document.getElementById('photoPreviewPlaceholder');
+  const del = document.getElementById('photoDeleteBtn');
+  if (src) {
+    img.src = src; img.style.display='block'; ph.style.display='none'; del.style.display='block';
+  } else {
+    img.src=''; img.style.display='none'; ph.style.display='flex'; del.style.display='none';
+  }
+  document.getElementById('photoFileInput').value = '';
+  document.getElementById('photoModalBackdrop').classList.add('open');
+}
+
+function closePhotoModal(e) {
+  if (e && e.target !== document.getElementById('photoModalBackdrop')) return;
+  document.getElementById('photoModalBackdrop').classList.remove('open');
+  _photoTarget = null; _photoPending = null;
+}
+
+function onPhotoFileChange(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    _photoPending = ev.target.result;
+    const img = document.getElementById('photoPreviewImg');
+    const ph  = document.getElementById('photoPreviewPlaceholder');
+    img.src = _photoPending; img.style.display='block'; ph.style.display='none';
+    document.getElementById('photoDeleteBtn').style.display='block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function savePhoto() {
+  if (!_photoTarget) return;
+  const photos = getPhotos();
+  if (_photoPending === '__delete__') {
+    delete photos[_photoTarget];
+  } else if (_photoPending !== null) {
+    photos[_photoTarget] = _photoPending;
+  }
+  savePhotos(photos);
+  document.getElementById('photoModalBackdrop').classList.remove('open');
+  _photoTarget = null; _photoPending = null;
+  renderMemberGrid();
+}
+
+function deletePhoto() {
+  const img = document.getElementById('photoPreviewImg');
+  const ph  = document.getElementById('photoPreviewPlaceholder');
+  img.src=''; img.style.display='none'; ph.style.display='flex';
+  document.getElementById('photoDeleteBtn').style.display='none';
+  _photoPending = '__delete__';
+}
+
+// ════════════════════════════════════
+// 풋살 경기 추가 모달
+// ════════════════════════════════════
+let _gmMemberState = {};  // name -> null | 'A' | 'B'
+let _gmGoalA = {};        // name -> count
+let _gmGoalB = {};        // name -> count
+let _editDayId  = null;   // null = 새 날짜, 'id' = 기존 날짜에 추가
+let _editGameIdx = null;  // null = 새 게임, 숫자 = 수정할 게임 인덱스
+
+function openGameModal(dayId) {
+  _editDayId  = dayId || null;
+  _editGameIdx = null;
+  _gmMemberState = {};
+  _gmGoalA = {};
+  _gmGoalB = {};
+  MEMBERS.forEach(m => _gmMemberState[m] = null);
+
+  if (dayId) {
+    const day = DATA.futsal.find(d=>d.id===dayId);
+    if (day) document.getElementById('gmDate').value = day.date;
+    document.getElementById('gmDate').disabled = true;
+    document.getElementById('gameModalTitle').textContent = '⚽ 게임 추가';
+  } else {
+    const today = new Date();
+    document.getElementById('gmDate').value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    document.getElementById('gmDate').disabled = false;
+    document.getElementById('gameModalTitle').textContent = '⚽ 경기 추가';
+  }
+
+  renderGmMemberGrid();
+  updateGmTeamPreview();
+  renderGmGoalGrids();
+  document.getElementById('gameModalBackdrop').classList.add('open');
+}
+
+// 게임 수정 모달 열기
+function editGame(dayId, gameIdx) {
+  const day = DATA.futsal.find(d=>d.id===dayId);
+  if (!day || !day.games[gameIdx]) return;
+  const g = day.games[gameIdx];
+
+  _editDayId   = dayId;
+  _editGameIdx = gameIdx;
+  _gmMemberState = {};
+  _gmGoalA = {};
+  _gmGoalB = {};
+  MEMBERS.forEach(m => _gmMemberState[m] = null);
+
+  // 기존 팀 배정 복원
+  g.teamA.forEach(m => { if(MEMBERS.includes(m)) _gmMemberState[m]='A'; });
+  g.teamB.forEach(m => { if(MEMBERS.includes(m)) _gmMemberState[m]='B'; });
+  // 기존 골 복원
+  Object.assign(_gmGoalA, g.goalA||{});
+  Object.assign(_gmGoalB, g.goalB||{});
+
+  document.getElementById('gmDate').value    = day.date;
+  document.getElementById('gmDate').disabled = true;
+  document.getElementById('gameModalTitle').textContent = `⚽ ${gameIdx+1}게임 수정`;
+
+  renderGmMemberGrid();
+  updateGmTeamPreview();
+  renderGmGoalGrids();
+  document.getElementById('gameModalBackdrop').classList.add('open');
+}
+
+function closeGameModal(e) {
+  if (!e || e.target===document.getElementById('gameModalBackdrop'))
+    document.getElementById('gameModalBackdrop').classList.remove('open');
+}
+
+function renderGmMemberGrid() {
+  const grid = document.getElementById('gmMemberGrid');
+  if (!grid) return;
+  grid.innerHTML = MEMBERS.map(m => {
+    const s = _gmMemberState[m];
+    const cls = s==='A'?'sel-a':s==='B'?'sel-b':'';
+    const sub = s ? `<br><small style="font-size:.65rem">${s==='A'?'팀A':'팀B'}</small>` : '';
+    return `<button class="mcb ${cls}" onclick="toggleGmMember('${m}')">${m}${sub}</button>`;
+  }).join('');
+}
+
+function toggleGmMember(name) {
+  const cur = _gmMemberState[name];
+  _gmMemberState[name] = cur===null?'A':cur==='A'?'B':null;
+  renderGmMemberGrid();
+  updateGmTeamPreview();
+  renderGmGoalGrids();
+}
+
+function updateGmTeamPreview() {
+  const A = MEMBERS.filter(m=>_gmMemberState[m]==='A');
+  const B = MEMBERS.filter(m=>_gmMemberState[m]==='B');
+  document.getElementById('gmTeamAPreview').textContent = A.length?A.join(', '):'-';
+  document.getElementById('gmTeamBPreview').textContent = B.length?B.join(', '):'-';
+}
+
+function renderGmGoalGrids() {
+  const teamA = MEMBERS.filter(m=>_gmMemberState[m]==='A');
+  const teamB = MEMBERS.filter(m=>_gmMemberState[m]==='B');
+  const renderGoalGrid = (members, goalMap, side, elId) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (members.length===0) { el.innerHTML='<span style="font-size:.75rem;color:var(--text-muted)">팀 배정 후 표시</span>'; return; }
+    el.innerHTML = members.map(m => {
+      const cnt = goalMap[m]||0;
+      const cls = cnt>0?(side==='A'?'active-a':'active-b'):'';
+      return `<span class="gmb ${cls}">
+        <button class="gmb-btn" onclick="adjustGoal('${m}','${side}',-1)">−</button>
+        <span class="gmb-name">${m}</span>
+        <span class="gmb-cnt">${cnt>0?cnt:''}</span>
+        <button class="gmb-btn" onclick="adjustGoal('${m}','${side}',1)">+</button>
+      </span>`;
+    }).join('');
+  };
+  renderGoalGrid(teamA, _gmGoalA, 'A', 'gmGoalA');
+  renderGoalGrid(teamB, _gmGoalB, 'B', 'gmGoalB');
+  updateScorePreview();
+}
+
+function adjustGoal(name, side, delta) {
+  const map = side==='A'?_gmGoalA:_gmGoalB;
+  const next = (map[name]||0) + delta;
+  if (next <= 0) delete map[name];
+  else map[name] = next;
+  renderGmGoalGrids();
+}
+
+function updateScorePreview() {
+  const sA = Object.values(_gmGoalA).reduce((a,b)=>a+b, 0);
+  const sB = Object.values(_gmGoalB).reduce((a,b)=>a+b, 0);
+  const elA = document.getElementById('gmScorePreviewA');
+  const elB = document.getElementById('gmScorePreviewB');
+  const elR = document.getElementById('gmResultPreview');
+  if (!elA) return;
+  elA.textContent = sA;
+  elB.textContent = sB;
+  if (sA===0 && sB===0) {
+    elR.textContent='미정'; elR.style.background='#eee'; elR.style.color='var(--text-muted)';
+  } else if (sA > sB) {
+    elR.textContent='팀A 승'; elR.style.background='#d5f5e3'; elR.style.color='var(--paid)';
+  } else if (sB > sA) {
+    elR.textContent='팀B 승'; elR.style.background='#fde8e8'; elR.style.color='var(--unpaid)';
+  } else {
+    elR.textContent='무승부'; elR.style.background='#eee'; elR.style.color='var(--text-muted)';
+  }
+}
+
+function saveGame() {
+  const date = document.getElementById('gmDate').value;
+  if (!date) { alert('날짜를 선택해주세요'); return; }
+  const teamA = MEMBERS.filter(m=>_gmMemberState[m]==='A');
+  const teamB = MEMBERS.filter(m=>_gmMemberState[m]==='B');
+  if (!teamA.length||!teamB.length) { alert('팀A와 팀B에 각각 1명 이상 배정해주세요'); return; }
+
+  const goalA = {}, goalB = {};
+  for(const [m,c] of Object.entries(_gmGoalA)) if(teamA.includes(m)) goalA[m]=c;
+  for(const [m,c] of Object.entries(_gmGoalB)) if(teamB.includes(m)) goalB[m]=c;
+
+  const scoreA = Object.values(goalA).reduce((a,b)=>a+b, 0);
+  const scoreB = Object.values(goalB).reduce((a,b)=>a+b, 0);
+
+  let day = _editDayId ? DATA.futsal.find(d=>d.id===_editDayId) : DATA.futsal.find(d=>d.date===date);
+  if (!day) {
+    day = { id: String(Date.now()), date, settles: [], games: [] };
+    DATA.futsal.push(day);
+  }
+
+  if (_editGameIdx !== null) {
+    // 수정 모드: 기존 게임 덮어쓰기
+    day.games[_editGameIdx] = { teamA, teamB, scoreA, scoreB, goalA, goalB };
+  } else {
+    // 추가 모드
+    day.games.push({ teamA, teamB, scoreA, scoreB, goalA, goalB });
+  }
+
+  save();
+  closeGameModal();
+  renderFutsal();
+}
+
+function deleteGame(dayId, gameIdx) {
+  if (!confirm('이 경기를 삭제하시겠습니까?')) return;
+  const dayIdx = DATA.futsal.findIndex(d=>d.id===dayId);
+  if (dayIdx===-1) return;
+  DATA.futsal[dayIdx].games.splice(gameIdx,1);
+  if (DATA.futsal[dayIdx].games.length===0) DATA.futsal.splice(dayIdx,1);
+  save(); renderFutsal();
+}
+
+function deleteDay(dayId) {
+  if (!confirm('이 날짜의 모든 경기를 삭제하시겠습니까?')) return;
+  const idx = DATA.futsal.findIndex(d=>d.id===dayId);
+  if (idx===-1) return;
+  DATA.futsal.splice(idx,1);
+  save(); renderFutsal();
+}
+
+// ════════════════════════════════════
+// 셀 팝업 (납부표) — 4버튼 UI
+// ════════════════════════════════════
+let _cellYm='', _cellMember='';
+let _cellType='normal';   // 'normal' | 'bulk' | 'flex' | 'unpaid'
+let _flexDir='prepay';    // 'prepay' | 'postpay'
+
+// 일괄납부 금액 입력 시 콤마 자동 포맷
+function fmtBulkInput(el) {
+  const raw = el.value.replace(/,/g, '').replace(/[^0-9]/g, '');
+  el.value = raw ? Number(raw).toLocaleString('ko-KR') : '';
+}
+
+function selectCellType(type) {
+  _cellType = type;
+  ['normal','bulk','flex','unpaid'].forEach(t => {
+    const btn = document.getElementById('ctb'+t.charAt(0).toUpperCase()+t.slice(1));
+    if (btn) btn.className = 'ctb' + (type===t ? ' active-'+t : '');
+  });
+  document.getElementById('subBulk').style.display = type==='bulk' ? 'block' : 'none';
+  document.getElementById('subFlex').style.display = type==='flex' ? 'block' : 'none';
+  const popup = document.getElementById('cellPopup');
+  requestAnimationFrame(() => {
+    const r = popup.getBoundingClientRect();
+    const vh = window.innerHeight, vw = window.innerWidth;
+    if (r.bottom > vh - 8) popup.style.top  = Math.max(8, vh - r.height - 8) + 'px';
+    if (r.right  > vw - 8) popup.style.left = Math.max(8, vw - r.width  - 8) + 'px';
+  });
+}
+
+function selectFlexDir(dir) {
+  _flexDir = dir;
+  document.getElementById('fdbPre').className  = 'fdb' + (dir==='prepay'  ? ' active-pre'  : '');
+  document.getElementById('fdbPost').className = 'fdb' + (dir==='postpay' ? ' active-post' : '');
+}
+
+function openCellPopup(ym, member, evt) {
+  evt.stopPropagation();
+  _cellYm=ym; _cellMember=member;
+  const e = getEntry(ym, member);
+
+  let initType = 'normal';
+  if (!e) initType = 'unpaid';
+  else if (e.type==='normal') initType = 'normal';
+  else if (e.type==='prepay' || e.type==='postpay') initType = 'flex';
+  else initType = 'bulk';
+
+  const initDir = (e&&e.type==='postpay') ? 'postpay' : 'prepay';
+  _flexDir = initDir;
+
+  document.getElementById('popupTitle').textContent = `${monthLabel(ym)} · ${member}`;
+  // 일괄납부 기존 금액 콤마 포맷으로 표시
+  const bulkVal = (e && e.type==='normal' && e.amount !== 20000) ? e.amount : '';
+  document.getElementById('bulkAmount').value = bulkVal ? Number(bulkVal).toLocaleString('ko-KR') : '';
+
+  selectCellType(initType);
+  selectFlexDir(initDir);
+  positionPopup(document.getElementById('cellPopup'), evt);
+}
+
+function applyCell() {
+  if(!DATA.payments[_cellYm]) DATA.payments[_cellYm]={};
+
+  if (_cellType==='unpaid') {
+    delete DATA.payments[_cellYm][_cellMember];
+
+  } else if (_cellType==='normal') {
+    DATA.payments[_cellYm][_cellMember]={amount:20000, type:'normal'};
+
+  } else if (_cellType==='bulk') {
+    const raw = document.getElementById('bulkAmount').value.replace(/,/g, '');
+    const amt = (raw===''||isNaN(parseInt(raw))) ? 20000 : parseInt(raw);
+    DATA.payments[_cellYm][_cellMember]={amount:amt, type:'normal'};
+
+  } else if (_cellType==='flex') {
+    const type = _flexDir;
+    DATA.payments[_cellYm][_cellMember]={amount:0, type};
+  }
+
+  save(); closePopup(); render();
+}
+
+function positionPopup(popup, evt) {
+  document.getElementById('overlay').style.display='block';
+  popup.classList.add('open');
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const adjustPos = () => {
+    const r = popup.getBoundingClientRect();
+    let x = evt.clientX + 8, y = evt.clientY + 8;
+    if (x + r.width  > vw - 8) x = Math.max(8, vw - r.width  - 8);
+    if (y + r.height > vh - 8) y = Math.max(8, vh - r.height - 8);
+    popup.style.left = x + 'px';
+    popup.style.top  = y + 'px';
+  };
+  popup.style.left = (evt.clientX + 8) + 'px';
+  popup.style.top  = (evt.clientY + 8) + 'px';
+  requestAnimationFrame(adjustPos);
+}
+
+function closePopup() {
+  document.getElementById('cellPopup').classList.remove('open');
+  document.getElementById('addMonthPopup').classList.remove('open');
+  document.getElementById('interestPopup').classList.remove('open');
+  document.getElementById('overlay').style.display='none';
+}
+
+// ════════════════════════════════════
+// 월 추가
+// ════════════════════════════════════
+function openAddMonthPopup() {
+  document.getElementById('overlay').style.display='block';
+  const p=document.getElementById('addMonthPopup');
+  const nextYear = (new Date().getFullYear() + 1).toString();
+  const years = getAvailableYears();
+  document.getElementById('newYearInput').value = years.length ? String(Number(years[years.length-1])+1) : nextYear;
+  p.classList.add('open');
+  p.style.top='80px'; p.style.left='50%'; p.style.transform='translateX(-50%)';
+}
+function doAddYear() {
+  const y = parseInt(document.getElementById('newYearInput').value);
+  if(!y||y<2000||y>2099) return;
+  for(let m=1;m<=12;m++){
+    const ym=`${y}-${String(m).padStart(2,'0')}`;
+    if(!DATA.payments[ym]) DATA.payments[ym]={};
+  }
+  _selectedYear = String(y);
+  save(); closeAllPopups(); render();
+}
+function closeAllPopups() {
+  closePopup();
+  document.getElementById('addMonthPopup').classList.remove('open');
+  document.getElementById('interestPopup').classList.remove('open');
+  document.getElementById('overlay').style.display='none';
+}
+
+// ════════════════════════════════════
+// 이자 편집
+// ════════════════════════════════════
+let _interestYm = null;
+function openInterestPopup(ym, evt) {
+  _interestYm = ym;
+  const cur = DATA.interestMap[ym] || 0;
+  document.getElementById('interestPopupTitle').textContent = `이자 — ${monthLabel(ym)}`;
+  const inp = document.getElementById('interestAmount');
+  inp.value = cur > 0 ? Number(cur).toLocaleString('ko-KR') : '';
+  const popup = document.getElementById('interestPopup');
+  positionPopup(popup, evt);
+  requestAnimationFrame(() => inp.focus());
+}
+function applyInterest() {
+  if (!_interestYm) return;
+  const raw = document.getElementById('interestAmount').value.replace(/,/g,'');
+  const amt = parseInt(raw) || 0;
+  if (amt <= 0) {
+    delete DATA.interestMap[_interestYm];
+  } else {
+    DATA.interestMap[_interestYm] = amt;
+  }
+  save(); closeAllPopups(); renderPayTable(); renderSummary();
+}
+
+// ════════════════════════════════════
+// 멤버 모달
+// ════════════════════════════════════
+function openMemberModal(name) {
+  const covered=buildCoveredMap();
+  const _now2=new Date();
+  const _nowYm=`${_now2.getFullYear()}-${String(_now2.getMonth()+1).padStart(2,'0')}`;
+  const all=sortedMonths().filter(ym=>ym<=_nowYm);
+  const paidMonths=all.filter(ym=>isCounted(covered,name,ym));
+  const unpaidMonths=all.filter(ym=>!isCounted(covered,name,ym));
+  const total=memberTotal(name);
+  const prepays=PREPAY_INFO[name]||[];
+  const prepayHtml=prepays.length>0?`
+    <p style="font-size:.82rem;font-weight:700;color:var(--prepay);margin:14px 0 6px">💳 선납 내역</p>
+    ${prepays.map(p=>`<div class="prepay-box"><strong style="color:var(--prepay)">${monthLabel(p.paidAt)} 납부</strong> → ${p.covers} (${p.months}개월)<span style="float:right;font-weight:700;color:var(--prepay)">${fmtN(p.amount)}원</span></div>`).join('')}`:'';
+  const proxyCount=all.filter(ym=>{const e=DATA.payments[ym]&&DATA.payments[ym][name];return e&&e.type==='proxy';}).length;
+  document.getElementById('modalTitle').textContent=`👤 ${name}`;
+  document.getElementById('modalBody').innerHTML=`
+    <div class="m-stat"><span class="lbl">총 납부액</span><span class="val">${fmt(total)}</span></div>
+    <div class="m-stat"><span class="lbl">납부 인정 월</span><span class="val" style="color:var(--paid)">${paidMonths.length}개월</span></div>
+    ${unpaidMonths.length>0?`<div class="m-stat"><span class="lbl">미납 월</span><span class="val" style="color:var(--unpaid)">${unpaidMonths.length}개월</span></div>`:''}
+    ${proxyCount>0?`<div class="m-stat"><span class="lbl">몰아내기 납부</span><span class="val" style="color:var(--proxy)">${proxyCount}회</span></div>`:''}
+    ${prepayHtml}
+    <p style="font-size:.82rem;font-weight:700;color:var(--paid);margin:14px 0 6px">✅ 납부 인정 월 (${paidMonths.length})</p>
+    <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">
+      ${paidMonths.map(ym=>{
+        const e=DATA.payments[ym]&&DATA.payments[ym][name];
+        const ctype=covered[name]&&covered[name][ym];
+        let color,bg,tag;
+        if(e){
+          color=e.type==='proxy'?'var(--proxy)':e.type==='postpay'?'#2980b9':e.type==='prepay'?'var(--prepay)':'var(--paid)';
+          bg=e.type==='proxy'?'#ede7f6':e.type==='postpay'?'#e8f4fd':e.type==='prepay'?'#fffbf0':'#d5f5e3';
+          tag=e.type==='proxy'?`(${e.payer||'대납'})`:e.type==='postpay'?`후납 ${fmtN(e.amount)}원`:e.type==='prepay'?`선납 ${fmtN(e.amount)}원`:`${fmtN(e.amount)}원`;
+        } else{
+          color=ctype==='proxy'?'var(--proxy)':ctype==='postpay'?'#2980b9':'var(--prepay)';
+          bg=ctype==='proxy'?'#ede7f6':ctype==='postpay'?'#e8f4fd':'#fffbf0';
+          tag=ctype==='proxy'?'대납✓':ctype==='postpay'?'후납✓':'선납✓';
+        }
+        return `<span style="background:${bg};color:${color};padding:3px 8px;border-radius:20px;font-size:.74rem;font-weight:600">${monthLabel(ym)} <span style="opacity:.8">${tag}</span></span>`;
+      }).join('')}
+    </div>
+    ${unpaidMonths.length>0?`
+      <p style="font-size:.82rem;font-weight:700;color:var(--unpaid);margin:0 0 6px">❌ 미납 월 (${unpaidMonths.length})</p>
+      <div style="display:flex;flex-wrap:wrap;gap:5px">${unpaidMonths.map(ym=>`<span style="background:#fde8e8;color:var(--unpaid);padding:3px 8px;border-radius:20px;font-size:.74rem">${monthLabel(ym)}</span>`).join('')}</div>`:''}
+  `;
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeMemberModal(e) {
+  if(!e||e.target===document.getElementById('modalBackdrop'))
+    document.getElementById('modalBackdrop').classList.remove('open');
+}
+
+// ════════════════════════════════════
+// 정산 추가/삭제
+// ════════════════════════════════════
+// 수입/지출 토글 상태
+let _stType = 'expense'; // 'expense' | 'income'
+function setStType(t) {
+  _stType = t;
+  document.getElementById('stBtnExpense').className = t==='expense' ? 'active-expense' : '';
+  document.getElementById('stBtnIncome').className  = t==='income'  ? 'active-income'  : '';
+}
+
+function addSettlement() {
+  const date   = document.getElementById('sDate').value;
+  const name   = document.getElementById('sName').value.trim();
+  const rawAmt = document.getElementById('sAmount').value.replace(/,/g,'');
+  const absAmt = parseInt(rawAmt);
+  if (!date || !name || isNaN(absAmt) || absAmt <= 0) { alert('날짜, 항목, 금액을 모두 입력하세요'); return; }
+  const amount = _stType === 'expense' ? -absAmt : absAmt;
+  // month 필드도 하위 호환을 위해 저장
+  const month = date.slice(0, 7);
+  DATA.settlements.push({ date, month, name, amount });
+  _settleExpanded = false;  // 추가 후 최신 10개 보기로 복귀
+  save(); render();
+  document.getElementById('sName').value   = '';
+  document.getElementById('sAmount').value = '';
+}
+
+function removeSettlement(i) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  DATA.settlements.splice(i, 1);
+  save(); render();
+}
+
+// ── 정산 수정
+let _editSettleIdx = null;
+let _editType = 'expense';
+
+function setEditType(t) {
+  _editType = t;
+  document.getElementById('eBtnExpense').className = t==='expense' ? 'active-expense' : '';
+  document.getElementById('eBtnIncome').className  = t==='income'  ? 'active-income'  : '';
+}
+
+function editSettlement(i) {
+  _editSettleIdx = i;
+  const s = DATA.settlements[i];
+  document.getElementById('eDate').value   = s.date || (s.month ? s.month + '-01' : '');
+  document.getElementById('eName').value   = s.name;
+  document.getElementById('eAmount').value = Number(Math.abs(s.amount)).toLocaleString('ko-KR');
+  const t = s.amount >= 0 ? 'income' : 'expense';
+  _editType = t;
+  document.getElementById('eBtnExpense').className = t==='expense' ? 'active-expense' : '';
+  document.getElementById('eBtnIncome').className  = t==='income'  ? 'active-income'  : '';
+  document.getElementById('editSettleBackdrop').classList.add('open');
+}
+
+function saveEditSettle() {
+  if (_editSettleIdx === null) return;
+  const date   = document.getElementById('eDate').value;
+  const name   = document.getElementById('eName').value.trim();
+  const rawAmt = document.getElementById('eAmount').value.replace(/,/g,'');
+  const absAmt = parseInt(rawAmt);
+  if (!date || !name || isNaN(absAmt) || absAmt <= 0) { alert('날짜, 항목, 금액을 모두 입력하세요'); return; }
+  const amount = _editType === 'expense' ? -absAmt : absAmt;
+  const month  = date.slice(0, 7);
+  DATA.settlements[_editSettleIdx] = { date, month, name, amount };
+  _editSettleIdx = null;
+  save(); render();
+  closeEditSettle();
+}
+
+function closeEditSettle(e) {
+  if (e && e.target !== document.getElementById('editSettleBackdrop')) return;
+  document.getElementById('editSettleBackdrop').classList.remove('open');
+  _editSettleIdx = null;
+}
+
+// ════════════════════════════════════
+// 엑셀 내보내기
+// ════════════════════════════════════
+function exportExcel() {
+  if (typeof XLSX === 'undefined') { alert('엑셀 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해주세요.'); return; }
+
+  const wb = XLSX.utils.book_new();
+  const covered = buildCoveredMap();
+  const allYms  = sortedMonths();
+
+  // ── 시트1: 납부 현황 (전체 연도) ──────────────────
+  const hdr1 = ['월', ...MEMBERS, '이자', '합계'];
+  const rows1 = allYms.map(ym => {
+    const row = DATA.payments[ym] || {};
+    const interestAmt = (DATA.interestMap || {})[ym] || 0;
+    const cells = MEMBERS.map(m => {
+      const e = row[m];
+      if (e) {
+        if (e.type === 'prepay')  return '선납';
+        if (e.type === 'postpay') return '후납';
+        if (e.type === 'proxy')   return '대납';
+        return e.amount;
+      }
+      if (covered[m] && covered[m][ym]) {
+        const ct = covered[m][ym];
+        return ct === 'postpay' ? '후납✓' : ct === 'proxy' ? '대납✓' : '선납✓';
+      }
+      return '';
+    });
+    const payTotal = Object.values(row).reduce((a,b) => a + (typeof b.amount==='number' ? b.amount : 0), 0);
+    const [y,mo] = ym.split('-');
+    return [`${y.slice(2)}년 ${parseInt(mo)}월`, ...cells, interestAmt || '', payTotal + interestAmt];
+  });
+  // 합계 행
+  const totals1 = MEMBERS.map(m =>
+    allYms.reduce((t, ym) => { const e = DATA.payments[ym] && DATA.payments[ym][m]; return t + (e && typeof e.amount==='number' ? e.amount : 0); }, 0)
+  );
+  const interestGrand = allYms.reduce((t,ym) => t + ((DATA.interestMap||{})[ym]||0), 0);
+  const grand1 = totals1.reduce((a,b)=>a+b,0) + interestGrand;
+  const totalRow1 = ['합계', ...totals1, interestGrand || '', grand1];
+
+  const ws1 = XLSX.utils.aoa_to_sheet([hdr1, ...rows1, totalRow1]);
+  ws1['!cols'] = [{ wch: 11 }, ...MEMBERS.map(() => ({ wch: 10 })), { wch: 10 }, { wch: 12 }];
+  XLSX.utils.book_append_sheet(wb, ws1, '납부현황');
+
+  // ── 시트2: 정산 내역 ──────────────────────────────
+  const hdr2 = ['날짜', '구분', '항목', '금액'];
+  const sorted2 = [...DATA.settlements].sort((a,b) =>
+    (b.date||b.month||'').localeCompare(a.date||a.month||'')
+  );
+  const rows2 = sorted2.map(s => {
+    const dateStr = s.date || (s.month ? s.month + '-01' : '');
+    const type    = s.amount >= 0 ? '수입' : '지출';
+    return [dateStr, type, s.name, Math.abs(s.amount)];
+  });
+  const incomeSum  = DATA.settlements.filter(s=>s.amount>0).reduce((a,s)=>a+s.amount,0);
+  const expenseSum = DATA.settlements.filter(s=>s.amount<0).reduce((a,s)=>a+Math.abs(s.amount),0);
+  rows2.push([]);
+  rows2.push(['', '수입 합계', '', incomeSum]);
+  rows2.push(['', '지출 합계', '', expenseSum]);
+  rows2.push(['', '수입 − 지출', '', incomeSum - expenseSum]);
+
+  const ws2 = XLSX.utils.aoa_to_sheet([hdr2, ...rows2]);
+  ws2['!cols'] = [{ wch: 13 }, { wch: 10 }, { wch: 22 }, { wch: 13 }];
+  XLSX.utils.book_append_sheet(wb, ws2, '정산내역');
+
+  // ── 시트3: 요약 ──────────────────────────────────
+  const duesTotal   = calcTotalCollected();
+  const extraIncome = DATA.settlements.filter(s=>s.amount>0).reduce((a,s)=>a+s.amount,0);
+  const expense     = DATA.settlements.filter(s=>s.amount<0).reduce((a,s)=>a+Math.abs(s.amount),0);
+  const balance     = duesTotal + extraIncome - expense;
+  const now3        = new Date();
+  const nowYm3      = `${now3.getFullYear()}-${String(now3.getMonth()+1).padStart(2,'0')}`;
+
+  const memberRows = MEMBERS.map(name => {
+    const all    = allYms.filter(ym => ym <= nowYm3);
+    const paid   = all.filter(ym => isCounted(covered, name, ym)).length;
+    const unpaid = all.length - paid;
+    return [name, memberTotal(name), paid, unpaid, unpaid * 20000];
+  });
+
+  const ws3 = XLSX.utils.aoa_to_sheet([
+    ['뭉칠이 회비 현황 요약'],
+    [`기준일: ${now3.getFullYear()}년 ${now3.getMonth()+1}월 ${now3.getDate()}일`],
+    [],
+    ['항목', '금액(원)'],
+    ['회비 납부액',  duesTotal],
+    ['추가 수입',    extraIncome],
+    ['지출',         expense],
+    ['현재금액',     balance],
+    [],
+    ['멤버', '누적납부액(원)', '납부개월', '미납개월', '미납금(원)'],
+    ...memberRows,
+  ]);
+  ws3['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 12 }];
+  XLSX.utils.book_append_sheet(wb, ws3, '요약');
+
+  // ── 파일 저장 ─────────────────────────────────────
+  const d = new Date();
+  const fname = `뭉칠이_회비현황_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.xlsx`;
+  XLSX.writeFile(wb, fname);
+}
+
+// ════════════════════════════════════
+// 풋살 엑셀 내보내기
+// ════════════════════════════════════
+function exportFutsalExcel() {
+  if (typeof XLSX === 'undefined') { alert('엑셀 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해주세요.'); return; }
+  if (!DATA.futsal.length) { alert('저장된 풋살 기록이 없습니다.'); return; }
+
+  const wb  = XLSX.utils.book_new();
+  const d   = new Date();
+  const calcPts = (win, lose, goals) => win * 3 + lose * (-1) + goals * 0.5;
+
+  // ── 시트1: 날짜별 개인 현황 ───────────────────────
+  const hdr1 = ['날짜', '이름', '승', '패', '무', '참여', '골', '포인트'];
+  const rows1 = [];
+  const sorted = [...DATA.futsal].sort((a,b) => b.date.localeCompare(a.date));
+
+  for (const day of sorted) {
+    const stats = calcFutsalStats([day]);
+    // 골 집계
+    const goalMap = day.games.reduce((acc, g) => {
+      for (const [m,c] of Object.entries(g.goalA||{})) acc[m] = (acc[m]||0)+c;
+      for (const [m,c] of Object.entries(g.goalB||{})) acc[m] = (acc[m]||0)+c;
+      return acc;
+    }, {});
+    // MVP 계산
+    const mvp = calcDayMvp(day);
+
+    // 참여 선수 — 포인트 내림차순
+    const players = Object.entries(stats)
+      .filter(([,s]) => s.played > 0)
+      .map(([name, s]) => {
+        const goals = goalMap[name] || 0;
+        const pts   = calcPts(s.win, s.lose, goals);
+        return { name, win: s.win, lose: s.lose, draw: s.draw, played: s.played, goals, pts };
+      })
+      .sort((a,b) => b.pts - a.pts);
+
+    for (const p of players) {
+      const ptsRounded = Math.round(p.pts * 10) / 10;
+      rows1.push([
+        day.date,
+        (mvp && mvp.name === p.name ? '🏆 ' : '') + p.name,
+        p.win, p.lose, p.draw, p.played, p.goals, ptsRounded
+      ]);
+    }
+    // 날짜 구분 빈 행
+    rows1.push([]);
+  }
+
+  const ws1 = XLSX.utils.aoa_to_sheet([hdr1, ...rows1]);
+  ws1['!cols'] = [{ wch:13 },{ wch:10 },{ wch:5 },{ wch:5 },{ wch:5 },{ wch:6 },{ wch:5 },{ wch:8 }];
+  XLSX.utils.book_append_sheet(wb, ws1, '날짜별현황');
+
+  // ── 시트2: 연도별 누적 순위 ───────────────────────
+  const years = [...new Set(DATA.futsal.map(d=>d.date.slice(0,4)))].sort().reverse();
+  for (const year of years) {
+    const yearDays = DATA.futsal.filter(d2 => d2.date.startsWith(year));
+    const ystats   = calcFutsalStats(yearDays);
+
+    // MVP 횟수
+    const mvpCount = {};
+    for (const dy of yearDays) {
+      const m = calcDayMvp(dy);
+      if (m) mvpCount[m.name] = (mvpCount[m.name]||0)+1;
+    }
+
+    const hdrY = ['순위', '이름', '승', '패', '무', '참여', '승률(%)', '골', 'MVP', '포인트'];
+    const rowsY = Object.entries(ystats)
+      .filter(([,s]) => s.played > 0)
+      .map(([name, s]) => {
+        const goalMap2 = yearDays.reduce((acc, dy) => {
+          for (const g of dy.games) {
+            for (const [m,c] of Object.entries(g.goalA||{})) if(m===name) acc += c;
+            for (const [m,c] of Object.entries(g.goalB||{})) if(m===name) acc += c;
+          }
+          return acc;
+        }, 0);
+        const pts = calcPts(s.win, s.lose, goalMap2);
+        return { name, win: s.win, lose: s.lose, draw: s.draw, played: s.played,
+                 rate: Math.round(s.win/s.played*100), goals: goalMap2,
+                 mvp: mvpCount[name]||0, pts: Math.round(pts*10)/10 };
+      })
+      .sort((a,b) => b.pts - a.pts);
+
+    const dataY = rowsY.map((p,i) => [i+1, p.name, p.win, p.lose, p.draw, p.played, p.rate, p.goals, p.mvp, p.pts]);
+    const wsY   = XLSX.utils.aoa_to_sheet([hdrY, ...dataY]);
+    wsY['!cols'] = [{ wch:6 },{ wch:10 },{ wch:5 },{ wch:5 },{ wch:5 },{ wch:6 },{ wch:8 },{ wch:5 },{ wch:6 },{ wch:8 }];
+    XLSX.utils.book_append_sheet(wb, wsY, `${year}년통계`);
+  }
+
+  // ── 시트3: 통산 누적 ──────────────────────────────
+  const allStats = calcFutsalStats();
+  const allMvpCount = {};
+  for (const day of DATA.futsal) {
+    const m = calcDayMvp(day);
+    if (m) allMvpCount[m.name] = (allMvpCount[m.name]||0)+1;
+  }
+  const hdrA = ['순위', '이름', '승', '패', '무', '참여', '승률(%)', '골', 'MVP', '포인트'];
+  const rowsA = Object.entries(allStats)
+    .filter(([,s]) => s.played > 0)
+    .map(([name, s]) => {
+      const goalsA = DATA.futsal.reduce((acc, day) => {
+        for (const g of day.games) {
+          for (const [m,c] of Object.entries(g.goalA||{})) if(m===name) acc += c;
+          for (const [m,c] of Object.entries(g.goalB||{})) if(m===name) acc += c;
+        }
+        return acc;
+      }, 0);
+      const pts = calcPts(s.win, s.lose, goalsA);
+      return [0, name, s.win, s.lose, s.draw, s.played,
+              Math.round(s.win/s.played*100), goalsA, allMvpCount[name]||0, Math.round(pts*10)/10];
+    })
+    .sort((a,b) => b[9] - a[9])
+    .map((r,i) => [i+1, ...r.slice(1)]);
+
+  const wsA = XLSX.utils.aoa_to_sheet([hdrA, ...rowsA]);
+  wsA['!cols'] = [{ wch:6 },{ wch:10 },{ wch:5 },{ wch:5 },{ wch:5 },{ wch:6 },{ wch:8 },{ wch:5 },{ wch:6 },{ wch:8 }];
+  XLSX.utils.book_append_sheet(wb, wsA, '통산통계');
+
+  // ── 파일 저장 ─────────────────────────────────────
+  const nd = new Date();
+  const fname = `뭉칠이_풋살기록_${nd.getFullYear()}${String(nd.getMonth()+1).padStart(2,'0')}${String(nd.getDate()).padStart(2,'0')}.xlsx`;
+  XLSX.writeFile(wb, fname);
+}
+
+// ════════════════════════════════════
+// 초기화
+// ════════════════════════════════════
+render();
+// 정산 날짜 기본값: 오늘
+const _now = new Date();
+const _todayStr = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}`;
+document.getElementById('sDate').value = _todayStr;
+
+// 헤더 날짜 표시
+const _hd = document.getElementById('headerDate');
+if (_hd) {
+  const _n = new Date();
+  _hd.textContent = `${_n.getFullYear()}년 ${_n.getMonth()+1}월 ${_n.getDate()}일`;
+}
+</script>
+</body>
+</html>
