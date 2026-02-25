@@ -5,6 +5,90 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>뭉칠이</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAuTShXc7oSNbie4lku5K5Rq6OA2PEtkIA",
+      authDomain: "mungchili.firebaseapp.com",
+      projectId: "mungchili",
+      storageBucket: "mungchili.firebasestorage.app",
+      messagingSenderId: "337548813670",
+      appId: "1:337548813670:web:1af0b1b90ae8d16b92d4a7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+    const REF = doc(db, 'mungchili', 'data');
+
+    // Firestore → 앱 동기화
+    async function syncFromFirestore() {
+      try {
+        const snap = await getDoc(REF);
+        if (snap.exists()) {
+          const remote = snap.data();
+          // localStorage 업데이트
+          if (remote.payments)    localStorage.setItem('mc_payments',    JSON.stringify(remote.payments));
+          if (remote.settlements) localStorage.setItem('mc_settlements', JSON.stringify(remote.settlements));
+          if (remote.interests)   localStorage.setItem('mc_interests',   JSON.stringify(remote.interests));
+          if (remote.futsal)      localStorage.setItem('mc_futsal',      JSON.stringify(remote.futsal));
+          if (remote.interestMap) localStorage.setItem('mc_interestMap', JSON.stringify(remote.interestMap));
+          // DATA 갱신 및 화면 다시 그리기
+          if (typeof DATA !== 'undefined') {
+            DATA.payments    = remote.payments    || DATA.payments;
+            DATA.settlements = remote.settlements || DATA.settlements;
+            DATA.interests   = remote.interests   || DATA.interests;
+            DATA.futsal      = remote.futsal      || DATA.futsal;
+            DATA.interestMap = remote.interestMap || DATA.interestMap;
+            if (typeof renderAll === 'function') renderAll();
+          }
+        }
+      } catch(e) {
+        console.warn('[Firebase] 읽기 실패:', e.message);
+      }
+    }
+
+    // 앱 → Firestore 저장
+    window._saveToFirestore = async function(data) {
+      try {
+        await setDoc(REF, {
+          payments:    data.payments,
+          settlements: data.settlements,
+          interests:   data.interests,
+          futsal:      data.futsal,
+          interestMap: data.interestMap,
+          updatedAt:   new Date().toISOString(),
+        });
+      } catch(e) {
+        console.warn('[Firebase] 쓰기 실패:', e.message);
+      }
+    };
+
+    // 실시간 변경 감지 (다른 기기에서 변경 시 자동 반영)
+    onSnapshot(REF, (snap) => {
+      if (!snap.exists()) return;
+      const remote = snap.data();
+      if (typeof DATA === 'undefined') return;
+      DATA.payments    = remote.payments    || DATA.payments;
+      DATA.settlements = remote.settlements || DATA.settlements;
+      DATA.interests   = remote.interests   || DATA.interests;
+      DATA.futsal      = remote.futsal      || DATA.futsal;
+      DATA.interestMap = remote.interestMap || DATA.interestMap;
+      localStorage.setItem('mc_payments',    JSON.stringify(DATA.payments));
+      localStorage.setItem('mc_settlements', JSON.stringify(DATA.settlements));
+      localStorage.setItem('mc_interests',   JSON.stringify(DATA.interests));
+      localStorage.setItem('mc_futsal',      JSON.stringify(DATA.futsal));
+      localStorage.setItem('mc_interestMap', JSON.stringify(DATA.interestMap));
+      if (typeof renderAll === 'function') renderAll();
+    });
+
+    // 페이지 로드 후 Firestore에서 최신 데이터 가져오기
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(syncFromFirestore, 500);
+    });
+  </script>
   <style>
     :root {
       --primary: #2c5f8a;
@@ -825,6 +909,10 @@ function save() {
   localStorage.setItem('mc_interests',   JSON.stringify(DATA.interests));
   localStorage.setItem('mc_futsal',      JSON.stringify(DATA.futsal));
   localStorage.setItem('mc_interestMap', JSON.stringify(DATA.interestMap));
+  // Firestore에도 저장 (비동기, 실패해도 로컬은 유지)
+  if (typeof window._saveToFirestore === 'function') {
+    window._saveToFirestore(DATA);
+  }
 }
 
 let DATA = loadData();
